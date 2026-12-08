@@ -650,9 +650,10 @@ function openStartConditionsModal(exam: ExamSummaryView, defaultMode: 'exam' | '
 export function renderLibrary(container: HTMLElement, snap: AppSnapshot, ui: UiHelpers, signal: AbortSignal): void {
   if (!snap.subjects.length) {
     const empty = el('div', 'eh-panel eh-empty');
-    empty.append(el('h3', 'eh-h3', 'Create a subject first'), el('p', 'eh-muted', 'Examinations belong to a subject. Create a subject or load the Computer Systems fixture to get started.'));
+    empty.append(el('h3', 'eh-h3', 'Create a subject first'), el('p', 'eh-muted', 'Examinations belong to a subject. Paste your syllabus/notes into the Chatbot to generate both subjects and examinations, create a subject manually, or load the Computer Systems fixture.'));
     const row = el('div', 'eh-row');
-    ui.button(row, 'Go to Subjects', () => ui.navigate({ tab: 'subjects' }), signal, { variant: 'default' });
+    ui.button(row, 'Generate via Chatbot', () => ui.navigate({ tab: 'chatbot' }), signal, { variant: 'default' });
+    ui.button(row, 'Go to Subjects', () => ui.navigate({ tab: 'subjects' }), signal);
     ui.button(row, 'Load Computer Systems Example', async () => { await ui.mutate('load-example-fixtures', {}, signal); }, signal);
     empty.append(row);
     container.append(empty);
@@ -723,7 +724,8 @@ export function renderLibrary(container: HTMLElement, snap: AppSnapshot, ui: UiH
   }, signal);
 
   ui.button(actions, 'Generate AI Exam', () => openGenerateModal(subject, snap, ui, signal), signal, { variant: 'default' });
-  ui.button(actions, 'Import Past Paper', () => ui.navigate({ tab: 'subjects', subjectId: subject.id }), signal, { variant: 'outline' });
+  ui.button(actions, 'Generate via Chatbot', () => ui.navigate({ tab: 'chatbot', subjectId: subject.id }), signal, { variant: 'outline' });
+  ui.button(actions, 'Import Past Paper', () => ui.navigate({ tab: 'subjects', subjectId: subject.id }), signal, { variant: 'ghost' });
   toolbar.append(left, actions);
   container.append(toolbar);
 
@@ -769,7 +771,7 @@ export function renderLibrary(container: HTMLElement, snap: AppSnapshot, ui: UiH
     const empty = el('section', 'eh-panel eh-empty');
     empty.append(
       el('h3', 'eh-h3', `No examinations in ${subject.name}`),
-      el('p', 'eh-muted', 'Author questions manually, generate a novel syllabus-aligned examination with your AI model, or import and extract a past examination paper in Subjects.'),
+      el('p', 'eh-muted', 'Author questions manually, generate a novel syllabus-aligned examination with your AI model or the Chatbot, or import and extract a past examination paper in Subjects.'),
     );
     container.append(empty);
     return;

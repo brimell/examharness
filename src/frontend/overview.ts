@@ -6,10 +6,11 @@ export function renderOverview(container: HTMLElement, snap: AppSnapshot, ui: Ui
     const empty = el('section', 'eh-panel eh-empty');
     empty.append(
       el('h2', 'eh-h2', 'Examination Preparation'),
-      el('p', 'eh-muted', 'Create a subject representing a university module, school subject or professional qualification, link your LearnHarness knowledge-graph concepts and documents, and sit realistic mock examinations with hybrid deterministic and rubric-based marking.'),
+      el('p', 'eh-muted', 'Create a subject representing a university module, school subject or professional qualification, link your LearnHarness knowledge-graph concepts and documents, or paste your syllabus/notes into the Chatbot to generate subjects and mock examinations automatically.'),
     );
     const actions = el('div', 'eh-row');
-    ui.button(actions, 'Create Subject', () => ui.navigate({ tab: 'subjects' }), signal, { variant: 'default' });
+    ui.button(actions, 'Generate with Chatbot', () => ui.navigate({ tab: 'chatbot' }), signal, { variant: 'default' });
+    ui.button(actions, 'Create Subject', () => ui.navigate({ tab: 'subjects' }), signal);
     ui.button(actions, 'Load Computer Systems Example', async () => {
       await ui.mutate('load-example-fixtures', {}, signal);
     }, signal);
@@ -115,7 +116,10 @@ export function renderOverview(container: HTMLElement, snap: AppSnapshot, ui: Ui
   const subPanel = el('section', 'eh-panel');
   const subHead = el('div', 'eh-spread eh-panel-head');
   subHead.append(el('h3', 'eh-h3', 'Subjects, Target Grades & Coverage'));
-  ui.button(subHead, 'Manage Subjects', () => ui.navigate({ tab: 'subjects' }), signal, { variant: 'ghost' });
+  const subHeadBtns = el('div', 'eh-row');
+  ui.button(subHeadBtns, 'Generate with Chatbot', () => ui.navigate({ tab: 'chatbot' }), signal, { variant: 'outline' });
+  ui.button(subHeadBtns, 'Manage Subjects', () => ui.navigate({ tab: 'subjects' }), signal, { variant: 'ghost' });
+  subHead.append(subHeadBtns);
   subPanel.append(subHead);
 
   const subTable = el('table', 'eh-table');
@@ -176,10 +180,11 @@ export function renderOverview(container: HTMLElement, snap: AppSnapshot, ui: Ui
 
   if (!primaryExams.length) {
     recPanel.append(
-      el('p', undefined, `${primarySubject.name} has no examination papers yet. Generate a syllabus-grounded mock paper or import a past paper to establish baseline evidence.`),
+      el('p', undefined, `${primarySubject.name} has no examination papers yet. Generate a syllabus-grounded mock paper via the Chatbot or Exam Library, or import a past paper to establish baseline evidence.`),
     );
     const row = el('div', 'eh-row');
-    ui.button(row, 'Open Exam Library', () => ui.navigate({ tab: 'library', subjectId: primarySubject.id }), signal, { variant: 'default' });
+    ui.button(row, 'Generate via Chatbot', () => ui.navigate({ tab: 'chatbot', subjectId: primarySubject.id }), signal, { variant: 'default' });
+    ui.button(row, 'Open Exam Library', () => ui.navigate({ tab: 'library', subjectId: primarySubject.id }), signal);
     recPanel.append(row);
   } else if (!primaryAn?.attempts.some(a => a.complete)) {
     const firstExam = primaryExams[0]!;

@@ -41,7 +41,8 @@ export function estimateMastery(key: Id, evidence: AssessmentEvidence[], options
   let a = 1, b = 1, n = 0, raw = 0, provisional = 0, last: Millis | null = null;
   for (const e of evidence) {
     const age = Math.max(0, options.now - e.at) / DAY;
-    const w = options.halfLifeDays > 0 ? Math.pow(0.5, age / options.halfLifeDays) : 1;
+    const decayAge = Math.max(0, age - 1);
+    const w = options.halfLifeDays > 0 ? Math.pow(0.5, decayAge / options.halfLifeDays) : 1;
     const s = Math.min(1, Math.max(0, e.score));
     a += w * s; b += w * (1 - s); n += w; raw += s;
     if (e.provisional) provisional++;
@@ -49,7 +50,7 @@ export function estimateMastery(key: Id, evidence: AssessmentEvidence[], options
   }
   const count = evidence.length;
   const observed = count ? raw / count : null;
-  if (n < options.minEvidence || count === 0) {
+  if (n + 1e-9 < options.minEvidence || count === 0) {
     return { key, status: 'insufficient', mean: null, low: null, high: null, observed, effectiveN: n, count, provisionalCount: provisional, lastAssessedAt: last };
   }
   const mean = a / (a + b);

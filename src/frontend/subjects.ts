@@ -190,6 +190,7 @@ export function renderSubjects(container: HTMLElement, snap: AppSnapshot, ui: Ui
   }
   const actions = el('div', 'eh-row');
   ui.button(actions, 'New Subject', () => openSubjectModal(null, snap, ui, signal), signal, { variant: 'default' });
+  ui.button(actions, 'Generate via Chatbot', () => ui.navigate({ tab: 'chatbot', subjectId: ui.route.subjectId }), signal, { variant: 'outline' });
   if (!snap.subjects.some(s => s.name === 'Computer Systems')) {
     ui.button(actions, 'Load Computer Systems Example', async () => {
       const next = await ui.mutate('load-example-fixtures', {}, signal);
@@ -203,7 +204,7 @@ export function renderSubjects(container: HTMLElement, snap: AppSnapshot, ui: Ui
     const empty = el('div', 'eh-panel eh-empty');
     empty.append(
       el('h3', 'eh-h3', 'No subjects configured'),
-      el('p', 'eh-muted', 'Create your first subject to organise syllabus topics, knowledge-graph concepts, past papers and examinations.'),
+      el('p', 'eh-muted', 'Create your first subject manually, or paste your syllabus and lecture notes into the Chatbot to generate subjects and mock examinations automatically.'),
     );
     container.append(empty);
     return;

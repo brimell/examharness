@@ -3,33 +3,44 @@ import type { BackendContext, GraphSnapshotLite, ModelSpec, TaskSnapshot } from 
 import type { Store } from './store.ts';
 import {
   COGNITIVE_LEVELS, DIFFICULTIES, DOCUMENT_KINDS, QUESTION_TYPES,
-  type AnswerValue, type AssessmentEvidence, type AttemptMode, type CognitiveLevel, type Difficulty,
-  type DocumentKind, type Exam, type ExamAttempt, type ExamConditions, type ExamHarnessState,
-  type ExamSection, type ExamVersion, type FeedbackVerbosity, type GenerationJob, type GradeBoundary,
-  type Id, type MarkingBehaviour, type MarkingJob, type MarkingResult, type MultiPartQuestion,
-  type PluginSettings, type PracticeOptions, type Question, type QuestionType, type SourceDocument,
-  type Subject, type SyllabusTopic,
+  type AnswerValue, type AssessmentEvidence, type AttemptMode, type ChatAttachmentSummary,
+  type ChatCreatedExamRef, type ChatCreatedSubjectRef, type ChatImportedDocRef, type ChatMessage,
+  type ChatPendingAttachment, type CognitiveLevel, type Difficulty, type DocumentKind, type Exam,
+  type ExamAttempt, type ExamConditions, type ExamHarnessState, type ExamSection, type ExamVersion,
+  type FeedbackVerbosity, type GenerationJob, type GradeBoundary, type Id, type MarkingBehaviour,
+  type MarkingJob, type MarkingResult, type MultiPartQuestion, type PluginSettings, type PracticeOptions,
+  type Question, type QuestionType, type SourceDocument, type Subject, type SyllabusTopic,
 } from '../core/types.ts';
 import { aggregateParts, emptyResult, isBlank, markDeterministic } from '../core/marking.ts';
-import { deadlineFor, findQuestion, isExpired, questionMarks, questionsOf, validateBoundaries } from '../core/exam.ts';
+import {
+  deadlineFor, examMaxMarks, findQuestion, isExpired, questionMarks, questionsOf, validateBoundaries,
+} from '../core/exam.ts';
 import { computeAnalytics, summariseAttempt } from '../core/analytics.ts';
 import {
-  draftFromModel, examResultSchema, markingResultSchema, validateExamVersion, validateMarking,
+  chatBuilderResultSchema, draftFromModel, examResultSchema, markingResultSchema,
+  validateChatBuilderResult, validateExamVersion, validateMarking,
 } from '../core/schemas.ts';
 import { buildExport, defaultConditions, mergeExport, parseExport } from '../core/state.ts';
 import {
-  EXTRACTION_INSTRUCTIONS, extractionPrompt, GENERATION_INSTRUCTIONS, generationPrompt,
-  markingInstructions, markingPrompt,
+  CHAT_BUILDER_INSTRUCTIONS, chatBuilderPrompt, EXTRACTION_INSTRUCTIONS, extractionPrompt,
+  GENERATION_INSTRUCTIONS, generationPrompt, markingInstructions, markingPrompt,
 } from '../core/prompts.ts';
 import { createExampleFixtures } from '../core/fixtures.ts';
-import { redactExamVersion, sanitiseAttempt, type AppSnapshot, type ExamSummaryView, type JobView } from '../core/dto.ts';
+import {
+  redactExamVersion, sanitiseAttempt,
+  type AppSnapshot, type ChatMessageView, type ExamSummaryView, type JobView,
+} from '../core/dto.ts';
 
 export const WORKER_GENERATE_EXAM = 'examharness-generate-exam-v1';
 export const WORKER_EXTRACT_PAPER = 'examharness-extract-paper-v1';
 export const WORKER_MARK_ANSWER = 'examharness-mark-answer-v1';
+export const WORKER_CHAT_BUILDER = 'examharness-chat-builder-v1';
 
 const MAX_PROMPT_DOC_CHARS = 36_000;
-const fail = (msg: string): never => { throw new Error(msg); };
+const MAX_STORED_CHAT_MESSAGES = 60;
+function fail(msg: string): never {
+  throw new Error(msg);
+}
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const reqStr = (v: unknown, label: string): string => {
   if (typeof v !== 'string' || !v.trim()) fail(`${label} must not be blank.`);
@@ -169,6 +180,14 @@ export function buildEvidenceForAttempt(attempt: ExamAttempt): AssessmentEvidenc
   return rows;
 }
 
+const DEFAULT_BOUNDARIES: readonly GradeBoundary[] = [
+  { grade: 'A', minPercent: 70 },
+  { grade: 'B', minPercent: 60 },
+  { grade: 'C', minPercent: 50 },
+  { grade: 'D', minPercent: 40 },
+  { grade: 'F', minPercent: 0 },
+];
+
 export interface ExamHarnessService {
   snapshot(now?: number): AppSnapshot;
   safeGraph(): GraphSnapshotLite;
@@ -189,6 +208,9 @@ export interface ExamHarnessService {
   acceptJobDraft(input: unknown): { state: AppSnapshot; examId: string };
   cancelJob(input: unknown): AppSnapshot;
   discardJob(input: unknown): AppSnapshot;
+  sendChatMessage(input: unknown): Promise<{ state: AppSnapshot; messageId: string; userMessageId: string }>;
+  cancelChatMessage(input: unknown): AppSnapshot;
+  clearChatHistory(): AppSnapshot;
   createTargetedExam(input: unknown): { state: AppSnapshot; examId: string };
   startAttempt(input: unknown, now?: number): { state: AppSnapshot; attemptId: string };
   saveResponse(input: unknown, now?: number): AppSnapshot;
@@ -323,6 +345,15 @@ export function createExamHarnessService(ctx: BackendContext, store: Store, cloc
     },
   }));
 
+  ctx.cleanup(ctx.workers.register({
+    id: WORKER_CHAT_BUILDER,
+    instructions: CHAT_BUILDER_INSTRUCTIONS,
+    resultSchema: chatBuilderResultSchema,
+    validateResult(result) {
+      validateChatBuilderResult(result);
+    },
+  }));
+
   function watchTask(taskId: string, onDone: (task: TaskSnapshot) => void) {
     if (observers.has(taskId)) return;
     let last = '';
@@ -371,17 +402,295 @@ export function createExamHarnessService(ctx: BackendContext, store: Store, cloc
           defaultConditions: {
             ...defaultConditions(s.settings),
             ...(typeof cfg.durationMinutes === 'number' || cfg.durationMinutes === null ? { durationMinutes: cfg.durationMinutes as number | null } : {}),
-            ...(isObj(cfg.negativeMarking) ? { negativeMarking: cfg.negativeMarking as ExamConditions['negativeMarking'] } : {}),
+            ...(isObj(cfg.negativeMarking) ? { negativeMarking: cfg.negativeMarking as unknown as ExamConditions['negativeMarking'] } : {}),
             ...(typeof cfg.permittedResources === 'string' ? { permittedResources: cfg.permittedResources } : {}),
           },
         });
-        job.draft = draftRes.exam;
-        job.status = 'succeeded';
-        job.error = null;
         jobWarnings.set(job.id, draftRes.warnings);
+        if (cfg.autoAccept === true && validateExamVersion(draftRes.exam, { forStart: true }).length === 0) {
+          const now = clock();
+          const examId = randomUUID();
+          const ver = normaliseExamVersion(draftRes.exam, examId, 1, draftRes.exam.conditions, now);
+          s.exams.push({
+            id: examId,
+            subjectId: job.subjectId,
+            origin: job.kind === 'extract-paper' ? 'imported' : 'generated',
+            createdAt: now,
+            updatedAt: now,
+            versions: [ver],
+            archived: false,
+          });
+          job.draft = ver;
+          job.examId = examId;
+          job.status = 'applied';
+          job.error = null;
+        } else {
+          job.draft = draftRes.exam;
+          job.status = 'succeeded';
+          job.error = null;
+        }
       } catch (err) {
         job.status = 'failed';
         job.error = err instanceof Error ? err.message : String(err);
+      }
+    });
+  }
+
+  function importAttachmentForSubject(
+    s: ExamHarnessState,
+    subject: Subject,
+    att: ChatPendingAttachment,
+    now: number,
+  ): ChatImportedDocRef {
+    const fp = sha256(att.markdown);
+    const existing = s.documents.find(d => d.subjectId === subject.id && d.fingerprint === fp);
+    if (existing) {
+      return { id: existing.id, subjectId: subject.id, name: existing.name, duplicate: true };
+    }
+    const id = randomUUID();
+    const doc: SourceDocument = {
+      id,
+      subjectId: subject.id,
+      name: att.name,
+      kind: att.kind,
+      fingerprint: fp,
+      characters: att.markdown.length,
+      notices: att.notices,
+      importedAt: now,
+    };
+    store.writeDocument(id, att.markdown);
+    s.documents.push(doc);
+    if (!subject.documentIds.includes(id)) subject.documentIds.push(id);
+    subject.updatedAt = now;
+    return { id, subjectId: subject.id, name: doc.name, duplicate: false };
+  }
+
+  function applyChatTask(assistantMessageId: string, task: TaskSnapshot) {
+    if (disposed || ctx.signal.aborted) return;
+    change(s => {
+      const msg = s.chatMessages.find(m => m.id === assistantMessageId);
+      if (!msg || !['queued', 'running'].includes(msg.status)) return;
+      const pendingAttachments = msg.pendingAttachments ? [...msg.pendingAttachments] : [];
+      const saveAttachments = msg.saveAttachmentsAsDocuments !== false;
+      delete msg.pendingAttachments;
+      delete msg.saveAttachmentsAsDocuments;
+
+      if (task.status !== 'succeeded') {
+        msg.status = task.status === 'cancelled' ? 'cancelled' : task.status === 'interrupted' ? 'interrupted' : 'failed';
+        msg.error = task.error?.message ?? `Worker ended with status ${task.status}.`;
+        if (!msg.text) {
+          msg.text = msg.status === 'cancelled'
+            ? 'Cancelled.'
+            : `Could not complete generation: ${msg.error}`;
+        }
+        return;
+      }
+
+      try {
+        const parsed = validateChatBuilderResult(task.result);
+        const now = clock();
+        const knownConcepts = knownConceptIds();
+        const createdSubjects: ChatCreatedSubjectRef[] = [];
+        const createdExams: ChatCreatedExamRef[] = [];
+        const importedDocuments: ChatImportedDocRef[] = [];
+        const warnings: string[] = [];
+        const turnSubjects: Subject[] = [];
+
+        // 1. Create or update requested subjects
+        for (const rawSub of parsed.subjects ?? []) {
+          const name = optStr(rawSub.name).trim();
+          if (!name) continue;
+          const requestedExistingId = optStr(rawSub.existingSubjectId).trim();
+          const existing = (requestedExistingId ? s.subjects.find(x => x.id === requestedExistingId) : undefined)
+            ?? (rawSub.action === 'update'
+              ? (s.subjects.find(x => x.name.trim().toLowerCase() === name.toLowerCase())
+                 ?? (msg.subjectId ? s.subjects.find(x => x.id === msg.subjectId) : undefined))
+              : undefined);
+
+          const examDateRaw = optStr(rawSub.examDate).trim();
+          const examDate = /^\d{4}-\d{2}-\d{2}$/.test(examDateRaw) ? examDateRaw : (existing?.examDate ?? null);
+          const conceptIds = [...new Set((rawSub.conceptIds ?? []).filter((c): c is string => typeof c === 'string' && knownConcepts.has(c)))];
+
+          const rawTopics = Array.isArray(rawSub.topics) ? rawSub.topics : [];
+          const topics: SyllabusTopic[] = rawTopics
+            .filter(t => isObj(t) && typeof t.name === 'string' && t.name.trim().length > 0)
+            .map(t => {
+              const tName = String(t.name).trim();
+              const prevTopic = existing?.topics.find(et => et.name.trim().toLowerCase() === tName.toLowerCase());
+              const weight = typeof t.weight === 'number' && Number.isFinite(t.weight) && t.weight >= 0 ? t.weight : (prevTopic?.weight ?? 10);
+              const tConcepts = Array.isArray(t.conceptIds)
+                ? [...new Set(t.conceptIds.filter((c): c is string => typeof c === 'string' && knownConcepts.has(c)))]
+                : (prevTopic?.conceptIds ?? []);
+              const objectives = Array.isArray(t.learningObjectives)
+                ? t.learningObjectives.filter((o): o is string => typeof o === 'string' && o.trim().length > 0).map(o => o.trim())
+                : (prevTopic?.learningObjectives ?? []);
+              return {
+                id: prevTopic?.id ?? randomUUID(),
+                name: tName,
+                description: optStr(t.description, prevTopic?.description ?? '').trim(),
+                weight,
+                conceptIds: tConcepts,
+                learningObjectives: objectives,
+              };
+            });
+
+          let boundaries: GradeBoundary[] = existing ? structuredClone(existing.gradeBoundaries) : structuredClone(DEFAULT_BOUNDARIES) as GradeBoundary[];
+          if (Array.isArray(rawSub.gradeBoundaries) && rawSub.gradeBoundaries.length > 0) {
+            const candidate = rawSub.gradeBoundaries.map(b => ({
+              grade: optStr(b.grade).trim(),
+              minPercent: Number(b.minPercent),
+            })).filter(b => b.grade.length > 0 && Number.isFinite(b.minPercent));
+            if (candidate.length > 0 && validateBoundaries(candidate) === null) {
+              boundaries = candidate.sort((a, b) => b.minPercent - a.minPercent);
+            }
+          }
+
+          if (existing) {
+            existing.name = name;
+            if (optStr(rawSub.description).trim()) existing.description = optStr(rawSub.description).trim();
+            existing.examDate = examDate;
+            if (optStr(rawSub.targetGrade).trim()) existing.targetGrade = optStr(rawSub.targetGrade).trim();
+            if (optStr(rawSub.assessmentStructure).trim()) existing.assessmentStructure = optStr(rawSub.assessmentStructure).trim();
+            if (topics.length) existing.topics = topics;
+            existing.gradeBoundaries = boundaries;
+            if (conceptIds.length) existing.conceptIds = [...new Set([...existing.conceptIds, ...conceptIds])];
+            existing.updatedAt = now;
+            turnSubjects.push(existing);
+            createdSubjects.push({ id: existing.id, name: existing.name, action: 'updated', topicCount: existing.topics.length });
+          } else {
+            const created: Subject = {
+              id: randomUUID(),
+              name,
+              description: optStr(rawSub.description).trim(),
+              examDate,
+              targetGrade: optStr(rawSub.targetGrade, s.settings.defaultTargetGrade).trim(),
+              topics,
+              assessmentStructure: optStr(rawSub.assessmentStructure).trim(),
+              gradeBoundaries: boundaries,
+              conceptIds,
+              documentIds: [],
+              createdAt: now,
+              updatedAt: now,
+            };
+            s.subjects.push(created);
+            turnSubjects.push(created);
+            createdSubjects.push({ id: created.id, name: created.name, action: 'created', topicCount: created.topics.length });
+          }
+        }
+
+        const resolveExamTargetSubject = (subjectIdHint: string, subjectNameHint: string, fallbackTitle: string): Subject => {
+          if (subjectIdHint) {
+            const byId = s.subjects.find(x => x.id === subjectIdHint);
+            if (byId) return byId;
+          }
+          if (subjectNameHint) {
+            const lower = subjectNameHint.toLowerCase();
+            const fromTurn = turnSubjects.find(x => x.name.trim().toLowerCase() === lower);
+            if (fromTurn) return fromTurn;
+            const fromExisting = s.subjects.find(x => x.name.trim().toLowerCase() === lower);
+            if (fromExisting) return fromExisting;
+          }
+          if (turnSubjects[0]) return turnSubjects[0];
+          if (msg.subjectId) {
+            const selected = s.subjects.find(x => x.id === msg.subjectId);
+            if (selected) return selected;
+          }
+          if (s.subjects[0] && !subjectNameHint) return s.subjects[0];
+          const autoCreated: Subject = {
+            id: randomUUID(),
+            name: subjectNameHint || fallbackTitle || 'Generated Subject',
+            description: '',
+            examDate: null,
+            targetGrade: s.settings.defaultTargetGrade,
+            topics: [],
+            assessmentStructure: '',
+            gradeBoundaries: structuredClone(DEFAULT_BOUNDARIES) as GradeBoundary[],
+            conceptIds: [],
+            documentIds: [],
+            createdAt: now,
+            updatedAt: now,
+          };
+          s.subjects.push(autoCreated);
+          turnSubjects.push(autoCreated);
+          createdSubjects.push({ id: autoCreated.id, name: autoCreated.name, action: 'created', topicCount: 0 });
+          return autoCreated;
+        };
+
+        // 2. Persist attached source documents onto the primary target/created subject when enabled
+        const docIdBySubject = new Map<string, string>();
+        if (saveAttachments && pendingAttachments.length > 0) {
+          let docTarget: Subject | undefined = turnSubjects[0]
+            ?? (msg.subjectId ? s.subjects.find(x => x.id === msg.subjectId) : undefined);
+          if (!docTarget && (parsed.exams?.length ?? 0) > 0) {
+            const firstEx = parsed.exams![0]!;
+            docTarget = resolveExamTargetSubject(optStr(firstEx.subjectId).trim(), optStr(firstEx.subjectName).trim(), optStr(firstEx.title).trim());
+          }
+          if (docTarget) {
+            for (const att of pendingAttachments) {
+              const imported = importAttachmentForSubject(s, docTarget, att, now);
+              importedDocuments.push(imported);
+              if (!docIdBySubject.has(docTarget.id)) docIdBySubject.set(docTarget.id, imported.id);
+            }
+          }
+        }
+
+        // 3. Create requested examinations directly in Exam Library
+        for (const rawEx of parsed.exams ?? []) {
+          const targetSub = resolveExamTargetSubject(
+            optStr(rawEx.subjectId).trim(),
+            optStr(rawEx.subjectName).trim(),
+            optStr(rawEx.title).trim(),
+          );
+          const draft = draftFromModel(rawEx, {
+            subject: targetSub,
+            origin: 'generated',
+            sourceDocumentId: docIdBySubject.get(targetSub.id) ?? null,
+            knownConceptIds: knownConcepts,
+            defaultConditions: defaultConditions(s.settings),
+          });
+          warnings.push(...draft.warnings);
+          const examId = randomUUID();
+          const ver = normaliseExamVersion(draft.exam, examId, 1, draft.exam.conditions, now);
+          const startErrs = validateExamVersion(ver, { forStart: true });
+          if (startErrs.length) fail(`Generated examination "${ver.title}" is incomplete: ${startErrs.join(' ')}`);
+          s.exams.push({
+            id: examId,
+            subjectId: targetSub.id,
+            origin: 'generated',
+            createdAt: now,
+            updatedAt: now,
+            versions: [ver],
+            archived: false,
+          });
+          createdExams.push({
+            id: examId,
+            subjectId: targetSub.id,
+            subjectName: targetSub.name,
+            title: ver.title,
+            questionCount: questionsOf(ver).length,
+            totalMarks: examMaxMarks(ver),
+          });
+        }
+
+        const fallbackSummary: string[] = [];
+        if (createdSubjects.length) {
+          fallbackSummary.push(`Subjects: ${createdSubjects.map(cs => `${cs.action} **${cs.name}** (${cs.topicCount} topics)`).join(', ')}.`);
+        }
+        if (createdExams.length) {
+          fallbackSummary.push(`Examinations: ${createdExams.map(ce => `**${ce.title}** (${ce.questionCount} questions, ${ce.totalMarks} marks)`).join(', ')}.`);
+        }
+
+        msg.text = optStr(parsed.reply).trim() || fallbackSummary.join('\n\n') || 'Completed.';
+        msg.createdSubjects = createdSubjects;
+        msg.createdExams = createdExams;
+        msg.importedDocuments = importedDocuments;
+        msg.warnings = warnings;
+        msg.status = 'succeeded';
+        msg.error = null;
+      } catch (err) {
+        msg.status = 'failed';
+        msg.error = err instanceof Error ? err.message : String(err);
+        if (!msg.text) msg.text = `Could not apply generated data: ${msg.error}`;
       }
     });
   }
@@ -667,6 +976,26 @@ export function createExamHarnessService(ctx: BackendContext, store: Store, cloc
         watchTask(t.id, done => applyGenerationTask(job.id, done));
       }
     }
+    for (const msg of store.get().chatMessages ?? []) {
+      if (msg.role !== 'assistant' || !['queued', 'running'].includes(msg.status)) continue;
+      const t = tasks.find(x => (msg.taskId && x.id === msg.taskId) || (msg.requestId && x.requestId === msg.requestId));
+      if (!t) {
+        change(s => {
+          const m = s.chatMessages.find(x => x.id === msg.id);
+          if (m && ['queued', 'running'].includes(m.status)) {
+            m.status = 'interrupted';
+            m.error = 'Worker record not found after restart.';
+            m.text = m.text || 'Generation was interrupted by a restart.';
+            delete m.pendingAttachments;
+            delete m.saveAttachmentsAsDocuments;
+          }
+        });
+      } else if (['succeeded', 'failed', 'cancelled', 'interrupted'].includes(t.status)) {
+        applyChatTask(msg.id, t);
+      } else {
+        watchTask(t.id, done => applyChatTask(msg.id, done));
+      }
+    }
     for (const attempt of store.get().attempts) {
       for (const mj of attempt.markingJobs) {
         if (!['pending', 'running'].includes(mj.status)) continue;
@@ -752,6 +1081,14 @@ export function createExamHarnessService(ctx: BackendContext, store: Store, cloc
         ...(task?.activity ? { activity: task.activity } : {}),
       };
     });
+    const chatMessages: ChatMessageView[] = (s.chatMessages ?? []).slice(-MAX_STORED_CHAT_MESSAGES).map(m => {
+      const task = m.taskId ? liveTasks.get(m.taskId) : undefined;
+      const { pendingAttachments: _pa, saveAttachmentsAsDocuments: _sad, ...rest } = m;
+      return {
+        ...rest,
+        ...(task?.activity ? { activity: task.activity } : {}),
+      };
+    });
     return {
       revision: s.revision,
       now,
@@ -764,6 +1101,7 @@ export function createExamHarnessService(ctx: BackendContext, store: Store, cloc
       analytics,
       evidenceCount: s.evidence.length,
       jobs,
+      chatMessages,
       graph: {
         concepts: graph.propositions.map(p => ({
           id: p.id,
@@ -828,13 +1166,7 @@ export function createExamHarnessService(ctx: BackendContext, store: Store, cloc
     const topics = parseTopics(input.topics ?? []);
     const gradeBoundaries = input.gradeBoundaries !== undefined
       ? parseBoundaries(input.gradeBoundaries)
-      : [
-          { grade: 'A', minPercent: 70 },
-          { grade: 'B', minPercent: 60 },
-          { grade: 'C', minPercent: 50 },
-          { grade: 'D', minPercent: 40 },
-          { grade: 'F', minPercent: 0 },
-        ];
+      : structuredClone(DEFAULT_BOUNDARIES) as GradeBoundary[];
     const conceptIds = Array.isArray(input.conceptIds) ? [...new Set(input.conceptIds.filter((x): x is string => typeof x === 'string'))] : [];
     change(s => {
       const id = typeof input.id === 'string' && input.id.trim() ? input.id.trim() : null;
@@ -1133,6 +1465,7 @@ export function createExamHarnessService(ctx: BackendContext, store: Store, cloc
       : (typeof input.durationMinutes === 'number' && input.durationMinutes > 0 ? input.durationMinutes : s0.settings.defaultDurationMinutes);
     const topicIds = Array.isArray(input.topicIds) ? input.topicIds.filter((x): x is string => typeof x === 'string') : [];
     const conceptIds = Array.isArray(input.conceptIds) ? input.conceptIds.filter((x): x is string => typeof x === 'string') : [];
+    const autoAccept = Boolean(input.autoAccept);
 
     if (input.sourcePolicy === 'bank-only') {
       const now = clock();
@@ -1162,10 +1495,12 @@ export function createExamHarnessService(ctx: BackendContext, store: Store, cloc
       : subNow.documentIds;
     const docs: { name: string; kind: string; markdown: string }[] = [];
     let budget = MAX_PROMPT_DOC_CHARS;
+    const activeSubjectExam = hasActiveExamAttempt(subNow.id);
     for (const docId of docIds) {
       if (budget <= 0) break;
       const meta = sNow.documents.find(d => d.id === docId && d.subjectId === subNow.id);
       if (!meta) continue;
+      if (meta.kind === 'mark-scheme' && activeSubjectExam) continue;
       const md = store.readDocument(meta.id);
       if (!md) continue;
       const slice = md.slice(0, Math.min(12_000, budget));
@@ -1242,7 +1577,7 @@ export function createExamHarnessService(ctx: BackendContext, store: Store, cloc
         status: 'queued',
         createdAt: now,
         error: null,
-        config: { durationMinutes, negativeMarking, permittedResources, questionCount, totalMarks },
+        config: { durationMinutes, negativeMarking, permittedResources, questionCount, totalMarks, autoAccept },
         draft: null,
         examId: null,
       });
@@ -1381,6 +1716,191 @@ export function createExamHarnessService(ctx: BackendContext, store: Store, cloc
     jobWarnings.delete(jobId);
     change(s => {
       s.jobs = s.jobs.filter(j => j.id !== jobId);
+    });
+    return snapshot();
+  }
+
+  /* ------------------------------ Embedded Chatbot Operations ------------------------------ */
+
+  async function sendChatMessage(input: unknown): Promise<{ state: AppSnapshot; messageId: string; userMessageId: string }> {
+    if (!isObj(input)) fail('Invalid chat message.');
+    const text = optStr(input.text).trim();
+    const rawAttachments = Array.isArray(input.attachments) ? input.attachments : [];
+    const attachments: ChatPendingAttachment[] = [];
+    for (const rawAtt of rawAttachments.slice(0, 8)) {
+      if (!isObj(rawAtt)) continue;
+      const md = optStr(rawAtt.markdown);
+      if (!md.trim()) continue;
+      const name = optStr(rawAtt.name, 'Attachment').trim() || 'Attachment';
+      const kind: DocumentKind = (DOCUMENT_KINDS as readonly string[]).includes(String(rawAtt.kind))
+        ? (rawAtt.kind as DocumentKind)
+        : 'other';
+      const notices = Array.isArray(rawAtt.notices) ? rawAtt.notices.filter((n): n is string => typeof n === 'string') : [];
+      attachments.push({ name, kind, characters: md.length, markdown: md, notices });
+    }
+    if (!text && !attachments.length) {
+      fail('Type instructions or paste/attach data before sending.');
+    }
+
+    const s0 = store.get();
+    const subjectId = typeof input.subjectId === 'string' && input.subjectId.trim()
+      ? (s0.subjects.some(sub => sub.id === input.subjectId) ? input.subjectId.trim() : fail('Selected target subject was not found.'))
+      : null;
+    const includeSubjectDocs = input.includeSubjectDocuments !== false;
+    const saveAttachmentsAsDocuments = input.saveAttachmentsAsDocuments !== false;
+
+    const resolved = await resolveModel();
+    const sNow = store.get();
+    const targetSubject = subjectId ? (sNow.subjects.find(sub => sub.id === subjectId) ?? null) : null;
+    const graph = safeGraph();
+    const concepts = graph.propositions
+      .slice(0, 80)
+      .map(p => ({ id: p.id, name: p.name, statement: p.statement }));
+
+    // Gather bounded grounding documents (attached documents first, then existing target-subject documents)
+    let budget = MAX_PROMPT_DOC_CHARS;
+    const attachedDocsForPrompt: { name: string; kind: string; markdown: string }[] = [];
+    for (const att of attachments) {
+      if (budget <= 0) break;
+      const slice = att.markdown.slice(0, Math.min(14_000, budget));
+      budget -= slice.length;
+      attachedDocsForPrompt.push({ name: att.name, kind: att.kind, markdown: slice });
+    }
+
+    const subjectDocsForPrompt: { name: string; kind: string; markdown: string }[] = [];
+    if (includeSubjectDocs && targetSubject) {
+      const activeExamInSub = hasActiveExamAttempt(targetSubject.id);
+      for (const docId of targetSubject.documentIds) {
+        if (budget <= 0) break;
+        const meta = sNow.documents.find(d => d.id === docId && d.subjectId === targetSubject.id);
+        if (!meta) continue;
+        if (meta.kind === 'mark-scheme' && activeExamInSub) continue;
+        const md = store.readDocument(meta.id);
+        if (!md) continue;
+        const slice = md.slice(0, Math.min(10_000, budget));
+        budget -= slice.length;
+        subjectDocsForPrompt.push({ name: meta.name, kind: meta.kind, markdown: slice });
+      }
+    }
+
+    const history = (sNow.chatMessages ?? [])
+      .filter(m => m.status === 'succeeded' && m.text.trim().length > 0)
+      .slice(-8)
+      .map(m => ({ role: m.role, text: m.text }));
+
+    const prompt = chatBuilderPrompt({
+      userText: text,
+      targetSubject,
+      existingSubjects: sNow.subjects,
+      defaultQuestionCount: sNow.settings.defaultQuestionCount,
+      defaultDurationMinutes: sNow.settings.defaultDurationMinutes,
+      defaultTargetGrade: sNow.settings.defaultTargetGrade,
+      concepts,
+      history,
+      subjectDocuments: subjectDocsForPrompt,
+      attachedDocuments: attachedDocsForPrompt,
+      hasActiveExamAttempt: hasActiveExamAttempt(),
+    });
+
+    const userMessageId = randomUUID();
+    const messageId = randomUUID();
+    const requestId = typeof input.requestId === 'string' && input.requestId.trim() ? input.requestId.trim() : randomUUID();
+    const now = clock();
+    const attachmentSummaries: ChatAttachmentSummary[] = attachments.map(a => ({
+      name: a.name,
+      kind: a.kind,
+      characters: a.characters,
+    }));
+
+    change(s => {
+      const userMsg: ChatMessage = {
+        id: userMessageId,
+        role: 'user',
+        text,
+        createdAt: now,
+        subjectId,
+        attachments: attachmentSummaries,
+        status: 'succeeded',
+        requestId: null,
+        taskId: null,
+        error: null,
+        createdSubjects: [],
+        createdExams: [],
+        importedDocuments: [],
+        warnings: [],
+      };
+      const assistantMsg: ChatMessage = {
+        id: messageId,
+        role: 'assistant',
+        text: '',
+        createdAt: now + 1,
+        subjectId,
+        attachments: [],
+        ...(attachments.length ? { pendingAttachments: attachments, saveAttachmentsAsDocuments } : {}),
+        status: 'queued',
+        requestId,
+        taskId: null,
+        error: null,
+        createdSubjects: [],
+        createdExams: [],
+        importedDocuments: [],
+        warnings: [],
+      };
+      s.chatMessages.push(userMsg, assistantMsg);
+      if (s.chatMessages.length > MAX_STORED_CHAT_MESSAGES) {
+        s.chatMessages = s.chatMessages.slice(-MAX_STORED_CHAT_MESSAGES);
+      }
+    });
+
+    const task = ctx.workers.start(WORKER_CHAT_BUILDER, {
+      requestId,
+      input: { messageId, subjectId },
+      prompt,
+      model: resolved.spec,
+      purpose: 'user',
+      maxTurns: 5,
+      timeoutMs: 240_000,
+      options: { timeoutMs: 180_000, maxRetries: 1 },
+    });
+
+    change(s => {
+      const m = s.chatMessages.find(x => x.id === messageId);
+      if (m && ['queued', 'running'].includes(m.status)) {
+        m.taskId = task.id;
+        m.status = task.status === 'queued' ? 'queued' : 'running';
+      }
+    });
+    watchTask(task.id, done => applyChatTask(messageId, done));
+    return { state: snapshot(now), messageId, userMessageId };
+  }
+
+  function cancelChatMessage(input: unknown): AppSnapshot {
+    if (!isObj(input)) fail('Invalid input.');
+    const messageId = reqStr(input.messageId, 'Message ID');
+    const msg = store.get().chatMessages.find(m => m.id === messageId) ?? fail('Chat message not found.');
+    if (msg.taskId) {
+      try { ctx.workers.cancel(msg.taskId); } catch { /* already terminal */ }
+    }
+    change(s => {
+      const m = s.chatMessages.find(x => x.id === messageId);
+      if (m && ['queued', 'running'].includes(m.status)) {
+        m.status = 'cancelled';
+        m.text = m.text || 'Cancelled.';
+        delete m.pendingAttachments;
+        delete m.saveAttachmentsAsDocuments;
+      }
+    });
+    return snapshot();
+  }
+
+  function clearChatHistory(): AppSnapshot {
+    for (const m of store.get().chatMessages ?? []) {
+      if (m.taskId && ['queued', 'running'].includes(m.status)) {
+        try { ctx.workers.cancel(m.taskId); } catch { /* ignore */ }
+      }
+    }
+    change(s => {
+      s.chatMessages = [];
     });
     return snapshot();
   }
@@ -1733,6 +2253,9 @@ export function createExamHarnessService(ctx: BackendContext, store: Store, cloc
     acceptJobDraft,
     cancelJob,
     discardJob,
+    sendChatMessage,
+    cancelChatMessage,
+    clearChatHistory,
     createTargetedExam,
     startAttempt,
     saveResponse,

@@ -1,7 +1,7 @@
 import type { ButtonProps, FrontendContext, WidgetHandle } from '../backend/host.ts';
 import type { AppSnapshot } from '../core/dto.ts';
 
-export type NavTab = 'overview' | 'subjects' | 'library' | 'practice' | 'results' | 'analytics' | 'settings';
+export type NavTab = 'overview' | 'subjects' | 'library' | 'chatbot' | 'practice' | 'results' | 'analytics' | 'settings';
 
 export interface RouteState {
   tab: NavTab;

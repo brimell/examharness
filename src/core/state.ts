@@ -22,7 +22,18 @@ export function defaultConditions(settings: PluginSettings): ExamConditions {
 }
 
 export function emptyState(): ExamHarnessState {
-  return { version: DATA_FORMAT_VERSION, revision: 0, settings: defaultSettings(), subjects: [], documents: [], exams: [], attempts: [], evidence: [], jobs: [] };
+  return {
+    version: DATA_FORMAT_VERSION,
+    revision: 0,
+    settings: defaultSettings(),
+    subjects: [],
+    documents: [],
+    exams: [],
+    attempts: [],
+    evidence: [],
+    jobs: [],
+    chatMessages: [],
+  };
 }
 
 export class UnsupportedDataError extends Error {}
@@ -41,6 +52,7 @@ const MIGRATIONS: Record<number, (state: Raw) => Raw> = {
     next.evidence = Array.isArray(state.evidence) ? state.evidence : [];
     next.jobs = Array.isArray(state.jobs) ? state.jobs : [];
     next.documents = Array.isArray(state.documents) ? state.documents : [];
+    next.chatMessages = Array.isArray(state.chatMessages) ? state.chatMessages : [];
     next.attempts = (Array.isArray(state.attempts) ? state.attempts : []).map((a: Raw) => ({ markingJobs: [], autoSubmitted: false, practice: null, conceptIds: [], ...a }));
     return next;
   },
@@ -62,8 +74,12 @@ export function migrateState(input: unknown): { state: ExamHarnessState; migrate
   for (const key of ['subjects', 'documents', 'exams', 'attempts', 'evidence', 'jobs']) {
     if (!Array.isArray(state[key])) throw new UnsupportedDataError(`ExamHarness data is missing "${key}". No data was changed.`);
   }
-  if (!Number.isSafeInteger(state.revision)) state.revision = 0;
-  state.settings = { ...defaultSettings(), ...(state.settings as object ?? {}) };
+  state = {
+    ...state,
+    revision: Number.isSafeInteger(state.revision) ? state.revision : 0,
+    settings: { ...defaultSettings(), ...(state.settings as object ?? {}) },
+    chatMessages: Array.isArray(state.chatMessages) ? state.chatMessages : [],
+  };
   return { state: state as unknown as ExamHarnessState, migrated };
 }
 

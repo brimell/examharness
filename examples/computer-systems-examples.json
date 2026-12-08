@@ -1,0 +1,1893 @@
+{
+  "format": "examharness-export",
+  "formatVersion": 1,
+  "exportedAt": "2026-12-08T00:00:00.000Z",
+  "plugin": {
+    "id": "examharness",
+    "version": "0.1.0"
+  },
+  "subjects": [
+    {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "name": "Computer Systems",
+      "description": "Undergraduate computer architecture, digital logic, instruction sets, memory hierarchy, interrupts and low-level systems programming.",
+      "examDate": null,
+      "targetGrade": "First (A)",
+      "topics": [
+        {
+          "id": "00000000-0000-4000-8000-000000000100",
+          "name": "Binary arithmetic",
+          "description": "Two’s complement, fixed-point, IEEE-754 floating-point and overflow rules.",
+          "weight": 12,
+          "conceptIds": [],
+          "learningObjectives": [
+            "Represent signed integers in two’s complement",
+            "Detect signed vs unsigned overflow",
+            "Decode IEEE-754 single-precision values"
+          ]
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000101",
+          "name": "Computer architecture",
+          "description": "Datapath, pipelining, hazards, forwarding and branch prediction.",
+          "weight": 12,
+          "conceptIds": [],
+          "learningObjectives": [
+            "Identify structural, data and control hazards",
+            "Calculate pipeline speedup and stall cycles"
+          ]
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000102",
+          "name": "Instruction set architecture",
+          "description": "Addressing modes, instruction encoding, RISC vs CISC trade-offs.",
+          "weight": 12,
+          "conceptIds": [],
+          "learningObjectives": [
+            "Decode immediate, register and displacement addressing",
+            "Calculate branch target offsets"
+          ]
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000103",
+          "name": "Assembly programming",
+          "description": "Calling conventions, stack frames, callee/caller-saved registers and control flow.",
+          "weight": 12,
+          "conceptIds": [],
+          "learningObjectives": [
+            "Trace stack pointer changes across nested calls",
+            "Translate loops and conditionals into assembly"
+          ]
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000104",
+          "name": "Memory organisation",
+          "description": "Cache geometry, locality, replacement policies, write policies and virtual memory.",
+          "weight": 14,
+          "conceptIds": [],
+          "learningObjectives": [
+            "Decompose physical addresses into tag, index and offset",
+            "Compute effective memory access time (AMAT)"
+          ]
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000105",
+          "name": "Interrupts",
+          "description": "Vectored interrupts, trap frames, priority masking and latency vs polling.",
+          "weight": 10,
+          "conceptIds": [],
+          "learningObjectives": [
+            "Distinguish synchronous exceptions from asynchronous interrupts",
+            "Calculate worst-case interrupt service latency"
+          ]
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000106",
+          "name": "Hardware timers",
+          "description": "Prescalers, auto-reload counters, PWM generation and watchdog timers.",
+          "weight": 10,
+          "conceptIds": [],
+          "learningObjectives": [
+            "Select prescaler and reload values for a target period",
+            "Account for off-by-one reload periods"
+          ]
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000107",
+          "name": "Performance measurement",
+          "description": "CPU execution time equation, CPI, Amdahl’s Law and benchmark pitfalls.",
+          "weight": 10,
+          "conceptIds": [],
+          "learningObjectives": [
+            "Apply CPU time = IC × CPI × clock period",
+            "Bound parallel speedup with Amdahl’s Law"
+          ]
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000108",
+          "name": "Digital logic",
+          "description": "Combinational minimisation, propagation delay, setup/hold constraints and FSMs.",
+          "weight": 8,
+          "conceptIds": [],
+          "learningObjectives": [
+            "Compute maximum clock frequency from critical path and setup time",
+            "Simplify Boolean expressions without hazards"
+          ]
+        }
+      ],
+      "assessmentStructure": "2-hour unseen paper (100 marks) combining conceptual analysis, quantitative architecture calculations and low-level systems reasoning.",
+      "gradeBoundaries": [
+        {
+          "grade": "First (A)",
+          "minPercent": 70
+        },
+        {
+          "grade": "2:1 (B)",
+          "minPercent": 60
+        },
+        {
+          "grade": "2:2 (C)",
+          "minPercent": 50
+        },
+        {
+          "grade": "Third (D)",
+          "minPercent": 40
+        },
+        {
+          "grade": "Fail (F)",
+          "minPercent": 0
+        }
+      ],
+      "conceptIds": [],
+      "documentIds": [],
+      "createdAt": 1765000000000,
+      "updatedAt": 1765000000000
+    }
+  ],
+  "documents": [],
+  "exams": [
+    {
+      "id": "00000000-0000-4000-8000-000000000300",
+      "subjectId": "00000000-0000-4000-8000-000000000001",
+      "origin": "example",
+      "createdAt": 1765000000000,
+      "updatedAt": 1765000000000,
+      "versions": [
+        {
+          "id": "00000000-0000-4000-8000-000000000301",
+          "examId": "00000000-0000-4000-8000-000000000300",
+          "versionNumber": 1,
+          "createdAt": 1765000000000,
+          "title": "Computer Systems — Mock Examination I (Multiple Choice)",
+          "instructions": "Answer all 25 multiple-choice questions. Each question carries 4 marks (100 marks total). Calculators are not permitted.",
+          "conditions": {
+            "durationMinutes": 120,
+            "negativeMarking": {
+              "enabled": false,
+              "penaltyFraction": 0.25,
+              "allowNegativeTotal": false
+            },
+            "permittedResources": "Closed book; no calculator."
+          },
+          "sections": [
+            {
+              "id": "00000000-0000-4000-8000-000000000302",
+              "title": "Section A — Core Computer Systems",
+              "instructions": "Select the single best answer for every question.",
+              "questions": [
+                {
+                  "id": "00000000-0000-4000-8000-000000002010",
+                  "type": "single-choice",
+                  "number": "1",
+                  "prompt": "In an 8-bit two’s complement system, what are the decimal result and signed overflow flag ($V$) when adding `0101 1010` ($+90$) and `0011 0110` ($+54$)?",
+                  "marks": 4,
+                  "topicIds": [
+                    "00000000-0000-4000-8000-000000000100"
+                  ],
+                  "conceptIds": [],
+                  "cognitiveLevel": "application",
+                  "difficulty": "foundation",
+                  "hint": "Check the sign bits of both operands and the 8-bit sum.",
+                  "explanation": "`0101 1010 + 0011 0110 = 1001 0000`. Adding two positive operands yielded a negative sign bit (`1`), which in 8-bit two’s complement represents $-128 + 16 = -112$ with signed overflow $V = 1$.",
+                  "rubric": {
+                    "origin": "official",
+                    "criteria": [
+                      {
+                        "id": "00000000-0000-4000-8000-000000002015",
+                        "description": "Selects the single valid option",
+                        "marks": 4
+                      }
+                    ],
+                    "exemplar": "Result $-112$, $V = 1$",
+                    "acceptedAlternatives": [],
+                    "notes": ""
+                  },
+                  "sources": [],
+                  "options": [
+                    {
+                      "id": "00000000-0000-4000-8000-000000002011",
+                      "text": "Result $-112$, $V = 1$"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002012",
+                      "text": "Result $+144$, $V = 0$"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002013",
+                      "text": "Result $-112$, $V = 0$"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002014",
+                      "text": "Result $-16$, $V = 1$"
+                    }
+                  ],
+                  "correctOptionIds": [
+                    "00000000-0000-4000-8000-000000002011"
+                  ],
+                  "partialCredit": false
+                },
+                {
+                  "id": "00000000-0000-4000-8000-000000002020",
+                  "type": "single-choice",
+                  "number": "2",
+                  "prompt": "Which value is represented by the IEEE-754 single-precision bit pattern `0xC1280000`?",
+                  "marks": 4,
+                  "topicIds": [
+                    "00000000-0000-4000-8000-000000000100"
+                  ],
+                  "conceptIds": [],
+                  "cognitiveLevel": "comprehension",
+                  "difficulty": "standard",
+                  "hint": "Unpack 1 sign bit, 8 exponent bits (bias 127), and 23 fraction bits.",
+                  "explanation": "Sign bit $= 1$ (negative), biased exponent $= \\text{0x82} = 130 \\Rightarrow e = 3$, significand $= 1.0101_2 = 1.3125$. Thus $-1.3125 \\times 2^3 = -10.5$.",
+                  "rubric": {
+                    "origin": "official",
+                    "criteria": [
+                      {
+                        "id": "00000000-0000-4000-8000-000000002025",
+                        "description": "Selects the single valid option",
+                        "marks": 4
+                      }
+                    ],
+                    "exemplar": "$-10.5$",
+                    "acceptedAlternatives": [],
+                    "notes": ""
+                  },
+                  "sources": [],
+                  "options": [
+                    {
+                      "id": "00000000-0000-4000-8000-000000002021",
+                      "text": "$-10.5$"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002022",
+                      "text": "$-5.25$"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002023",
+                      "text": "$+10.5$"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002024",
+                      "text": "$-21.0$"
+                    }
+                  ],
+                  "correctOptionIds": [
+                    "00000000-0000-4000-8000-000000002021"
+                  ],
+                  "partialCredit": false
+                },
+                {
+                  "id": "00000000-0000-4000-8000-000000002030",
+                  "type": "single-choice",
+                  "number": "3",
+                  "prompt": "An arithmetic right shift by 2 bits (`x >> 2`) is applied to an 8-bit two’s complement integer containing $-13$ (`1111 0011`). What decimal value is produced, and how does it differ from truncation toward zero?",
+                  "marks": 4,
+                  "topicIds": [
+                    "00000000-0000-4000-8000-000000000100"
+                  ],
+                  "conceptIds": [],
+                  "cognitiveLevel": "analysis",
+                  "difficulty": "challenging",
+                  "hint": "Write out the 8-bit binary pattern of $-13$ and preserve the sign bit.",
+                  "explanation": "Sign-extending `1111 0011` right by two yields `1111 1100`, which is $-4 = \\lfloor -13/4 \\rfloor$, whereas integer division toward zero gives $-3$.",
+                  "rubric": {
+                    "origin": "official",
+                    "criteria": [
+                      {
+                        "id": "00000000-0000-4000-8000-000000002035",
+                        "description": "Selects the single valid option",
+                        "marks": 4
+                      }
+                    ],
+                    "exemplar": "$-4$; arithmetic right shift rounds toward $-\\infty$ rather than toward zero",
+                    "acceptedAlternatives": [],
+                    "notes": ""
+                  },
+                  "sources": [],
+                  "options": [
+                    {
+                      "id": "00000000-0000-4000-8000-000000002031",
+                      "text": "$-4$; arithmetic right shift rounds toward $-\\infty$ rather than toward zero"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002032",
+                      "text": "$-3$; arithmetic right shift truncates toward zero"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002033",
+                      "text": "$+60$; zeros are shifted into the most significant bits"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002034",
+                      "text": "$-4$; arithmetic right shift always rounds to nearest even"
+                    }
+                  ],
+                  "correctOptionIds": [
+                    "00000000-0000-4000-8000-000000002031"
+                  ],
+                  "partialCredit": false
+                },
+                {
+                  "id": "00000000-0000-4000-8000-000000002040",
+                  "type": "single-choice",
+                  "number": "4",
+                  "prompt": "In a classic 5-stage RISC pipeline (`IF, ID, EX, MEM, WB`) with full EX→EX and MEM→EX forwarding, how many stall cycles are required between `LW R1, 0(R2)` and an immediately following `ADD R3, R1, R4`?",
+                  "marks": 4,
+                  "topicIds": [
+                    "00000000-0000-4000-8000-000000000101"
+                  ],
+                  "conceptIds": [],
+                  "cognitiveLevel": "application",
+                  "difficulty": "standard",
+                  "hint": "Compare the stage at which `LW` obtains memory data with the stage at which `ADD` consumes its ALU inputs.",
+                  "explanation": "`LW` produces its data at the end of `MEM`, whereas `ADD` requires `R1` at the start of its `EX` stage. Even with MEM→EX forwarding, a 1-cycle load-use bubble is unavoidable.",
+                  "rubric": {
+                    "origin": "official",
+                    "criteria": [
+                      {
+                        "id": "00000000-0000-4000-8000-000000002045",
+                        "description": "Selects the single valid option",
+                        "marks": 4
+                      }
+                    ],
+                    "exemplar": "1 stall cycle",
+                    "acceptedAlternatives": [],
+                    "notes": ""
+                  },
+                  "sources": [],
+                  "options": [
+                    {
+                      "id": "00000000-0000-4000-8000-000000002041",
+                      "text": "1 stall cycle"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002042",
+                      "text": "0 stall cycles"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002043",
+                      "text": "2 stall cycles"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002044",
+                      "text": "3 stall cycles"
+                    }
+                  ],
+                  "correctOptionIds": [
+                    "00000000-0000-4000-8000-000000002041"
+                  ],
+                  "partialCredit": false
+                },
+                {
+                  "id": "00000000-0000-4000-8000-000000002050",
+                  "type": "single-choice",
+                  "number": "5",
+                  "prompt": "A single-cycle processor has stage delays IF=200 ps, ID=150 ps, EX=250 ps, MEM=300 ps, WB=100 ps. Pipelining adds 20 ps of pipeline-register overhead per stage. What is the steady-state clock period of the 5-stage pipelined design?",
+                  "marks": 4,
+                  "topicIds": [
+                    "00000000-0000-4000-8000-000000000101"
+                  ],
+                  "conceptIds": [],
+                  "cognitiveLevel": "analysis",
+                  "difficulty": "standard",
+                  "hint": "All pipeline stages share a single common clock period.",
+                  "explanation": "The pipelined clock period is governed by the slowest stage plus register overhead: $\\max(200,150,250,300,100) + 20 = 320\\text{ ps}$.",
+                  "rubric": {
+                    "origin": "official",
+                    "criteria": [
+                      {
+                        "id": "00000000-0000-4000-8000-000000002055",
+                        "description": "Selects the single valid option",
+                        "marks": 4
+                      }
+                    ],
+                    "exemplar": "320 ps",
+                    "acceptedAlternatives": [],
+                    "notes": ""
+                  },
+                  "sources": [],
+                  "options": [
+                    {
+                      "id": "00000000-0000-4000-8000-000000002051",
+                      "text": "320 ps"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002052",
+                      "text": "300 ps"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002053",
+                      "text": "220 ps"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002054",
+                      "text": "1020 ps"
+                    }
+                  ],
+                  "correctOptionIds": [
+                    "00000000-0000-4000-8000-000000002051"
+                  ],
+                  "partialCredit": false
+                },
+                {
+                  "id": "00000000-0000-4000-8000-000000002060",
+                  "type": "single-choice",
+                  "number": "6",
+                  "prompt": "A 2-bit saturating branch predictor starts in state \"Weakly Taken\". A loop branch executes with actual outcomes `N, N, T, T` over four consecutive encounters. How many mispredictions occur?",
+                  "marks": 4,
+                  "topicIds": [
+                    "00000000-0000-4000-8000-000000000101"
+                  ],
+                  "conceptIds": [],
+                  "cognitiveLevel": "evaluation",
+                  "difficulty": "challenging",
+                  "hint": "Trace the four states: Strongly N ↔ Weakly N ↔ Weakly T ↔ Strongly T.",
+                  "explanation": "1) Predict T vs actual N (mispredict → Weakly Not Taken). 2) Predict N vs actual N (correct → Strongly Not Taken). 3) Predict N vs actual T (mispredict → Weakly Not Taken). 4) Predict N vs actual T (mispredict → Weakly Taken). Total: 3.",
+                  "rubric": {
+                    "origin": "official",
+                    "criteria": [
+                      {
+                        "id": "00000000-0000-4000-8000-000000002065",
+                        "description": "Selects the single valid option",
+                        "marks": 4
+                      }
+                    ],
+                    "exemplar": "3 mispredictions",
+                    "acceptedAlternatives": [],
+                    "notes": ""
+                  },
+                  "sources": [],
+                  "options": [
+                    {
+                      "id": "00000000-0000-4000-8000-000000002061",
+                      "text": "3 mispredictions"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002062",
+                      "text": "2 mispredictions"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002063",
+                      "text": "1 misprediction"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002064",
+                      "text": "4 mispredictions"
+                    }
+                  ],
+                  "correctOptionIds": [
+                    "00000000-0000-4000-8000-000000002061"
+                  ],
+                  "partialCredit": false
+                },
+                {
+                  "id": "00000000-0000-4000-8000-000000002070",
+                  "type": "single-choice",
+                  "number": "7",
+                  "prompt": "A 32-bit fixed-width RISC instruction format allocates 7 opcode bits, 5 destination-register bits, 3 function bits, and 5 base-register bits. How many signed displacement range values can the remaining immediate field address directly in bytes?",
+                  "marks": 4,
+                  "topicIds": [
+                    "00000000-0000-4000-8000-000000000102"
+                  ],
+                  "conceptIds": [],
+                  "cognitiveLevel": "application",
+                  "difficulty": "foundation",
+                  "hint": "Subtract the allocated bit fields from 32 and compute the two’s complement range.",
+                  "explanation": "$32 - (7 + 5 + 3 + 5) = 12$ immediate bits. As a signed two’s complement offset, 12 bits span $[-2^{11}, 2^{11}-1] = [-2048, +2047]$.",
+                  "rubric": {
+                    "origin": "official",
+                    "criteria": [
+                      {
+                        "id": "00000000-0000-4000-8000-000000002075",
+                        "description": "Selects the single valid option",
+                        "marks": 4
+                      }
+                    ],
+                    "exemplar": "$-2048$ to $+2047$ bytes",
+                    "acceptedAlternatives": [],
+                    "notes": ""
+                  },
+                  "sources": [],
+                  "options": [
+                    {
+                      "id": "00000000-0000-4000-8000-000000002071",
+                      "text": "$-2048$ to $+2047$ bytes"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002072",
+                      "text": "$-1024$ to $+1023$ bytes"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002073",
+                      "text": "$0$ to $4095$ bytes"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002074",
+                      "text": "$-4096$ to $+4095$ bytes"
+                    }
+                  ],
+                  "correctOptionIds": [
+                    "00000000-0000-4000-8000-000000002071"
+                  ],
+                  "partialCredit": false
+                },
+                {
+                  "id": "00000000-0000-4000-8000-000000002080",
+                  "type": "single-choice",
+                  "number": "8",
+                  "prompt": "Why do fixed-width RISC load/store architectures typically encode PC-relative branch offsets in multiples of 2 or 4 bytes rather than single bytes?",
+                  "marks": 4,
+                  "topicIds": [
+                    "00000000-0000-4000-8000-000000000102"
+                  ],
+                  "conceptIds": [],
+                  "cognitiveLevel": "comprehension",
+                  "difficulty": "standard",
+                  "hint": "Consider what information the least significant bits of an aligned instruction address carry.",
+                  "explanation": "When instructions are 2- or 4-byte aligned, the lowest 1 or 2 bits of valid targets are always 0; omitting them from the instruction doubles or quadruples effective branch range.",
+                  "rubric": {
+                    "origin": "official",
+                    "criteria": [
+                      {
+                        "id": "00000000-0000-4000-8000-000000002085",
+                        "description": "Selects the single valid option",
+                        "marks": 4
+                      }
+                    ],
+                    "exemplar": "Instruction alignment guarantees low-order address bits are zero, extending branch reach without extra encoding bits",
+                    "acceptedAlternatives": [],
+                    "notes": ""
+                  },
+                  "sources": [],
+                  "options": [
+                    {
+                      "id": "00000000-0000-4000-8000-000000002081",
+                      "text": "Instruction alignment guarantees low-order address bits are zero, extending branch reach without extra encoding bits"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002082",
+                      "text": "Byte offsets cannot represent backward branches in two’s complement"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002083",
+                      "text": "Data caches forbid odd-numbered PC values during fetch"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002084",
+                      "text": "Assemblers require word offsets to resolve external linker symbols"
+                    }
+                  ],
+                  "correctOptionIds": [
+                    "00000000-0000-4000-8000-000000002081"
+                  ],
+                  "partialCredit": false
+                },
+                {
+                  "id": "00000000-0000-4000-8000-000000002090",
+                  "type": "single-choice",
+                  "number": "9",
+                  "prompt": "A little-endian machine stores the 32-bit word `0x12345678` at aligned address `0x1000`. Which byte value is read by an unsigned byte load from address `0x1001`?",
+                  "marks": 4,
+                  "topicIds": [
+                    "00000000-0000-4000-8000-000000000102"
+                  ],
+                  "conceptIds": [],
+                  "cognitiveLevel": "analysis",
+                  "difficulty": "standard",
+                  "hint": "Write out the four bytes starting from the least significant byte at the lowest address.",
+                  "explanation": "In little-endian order, `0x1000` holds `0x78` (LSB), `0x1001` holds `0x56`, `0x1002` holds `0x34`, and `0x1003` holds `0x12` (MSB).",
+                  "rubric": {
+                    "origin": "official",
+                    "criteria": [
+                      {
+                        "id": "00000000-0000-4000-8000-000000002095",
+                        "description": "Selects the single valid option",
+                        "marks": 4
+                      }
+                    ],
+                    "exemplar": "`0x56`",
+                    "acceptedAlternatives": [],
+                    "notes": ""
+                  },
+                  "sources": [],
+                  "options": [
+                    {
+                      "id": "00000000-0000-4000-8000-000000002091",
+                      "text": "`0x56`"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002092",
+                      "text": "`0x34`"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002093",
+                      "text": "`0x78`"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002094",
+                      "text": "`0x12`"
+                    }
+                  ],
+                  "correctOptionIds": [
+                    "00000000-0000-4000-8000-000000002091"
+                  ],
+                  "partialCredit": false
+                },
+                {
+                  "id": "00000000-0000-4000-8000-000000002100",
+                  "type": "single-choice",
+                  "number": "10",
+                  "prompt": "Under a standard RISC calling convention (`a0–a7` caller-saved argument/return registers, `s0–s11` callee-saved, `ra` return address), non-leaf function `f` calls `g(x)` and needs `x` again after `g` returns. What is `f` required to do?",
+                  "marks": 4,
+                  "topicIds": [
+                    "00000000-0000-4000-8000-000000000103"
+                  ],
+                  "conceptIds": [],
+                  "cognitiveLevel": "application",
+                  "difficulty": "standard",
+                  "hint": "Check which registers `g` is allowed to overwrite freely.",
+                  "explanation": "Because `f` makes a nested call, `ra` and caller-saved registers (`a0`, `t0`) may be overwritten by `g`. `f` must spill `ra` to its stack frame and keep `x` on the stack or in a preserved `s` register.",
+                  "rubric": {
+                    "origin": "official",
+                    "criteria": [
+                      {
+                        "id": "00000000-0000-4000-8000-000000002105",
+                        "description": "Selects the single valid option",
+                        "marks": 4
+                      }
+                    ],
+                    "exemplar": "Preserve `ra` and save `x` either on the stack frame or in a saved register `s_i` (after preserving `s_i`’s old value)",
+                    "acceptedAlternatives": [],
+                    "notes": ""
+                  },
+                  "sources": [],
+                  "options": [
+                    {
+                      "id": "00000000-0000-4000-8000-000000002101",
+                      "text": "Preserve `ra` and save `x` either on the stack frame or in a saved register `s_i` (after preserving `s_i`’s old value)"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002102",
+                      "text": "Leave `x` in `a0`, because `g` must restore argument registers before returning"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002103",
+                      "text": "Save all temporary registers `t0–t6` on entry so `g` cannot clobber them"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002104",
+                      "text": "Store `ra` in `t0` across the call to avoid touching memory"
+                    }
+                  ],
+                  "correctOptionIds": [
+                    "00000000-0000-4000-8000-000000002101"
+                  ],
+                  "partialCredit": false
+                },
+                {
+                  "id": "00000000-0000-4000-8000-000000002110",
+                  "type": "single-choice",
+                  "number": "11",
+                  "prompt": "A recursive assembly routine decrements `sp` by 16 on entry, stores `ra` and `s0`, calls itself $n$ times before hitting its base case ($n = 0$ makes no recursive call and still allocates its own frame), and restores on return. For initial argument $n = 5$, what is the maximum stack space allocated concurrently by this call chain?",
+                  "marks": 4,
+                  "topicIds": [
+                    "00000000-0000-4000-8000-000000000103"
+                  ],
+                  "conceptIds": [],
+                  "cognitiveLevel": "analysis",
+                  "difficulty": "challenging",
+                  "hint": "Count both the recursive calls and the base-case invocation.",
+                  "explanation": "Active call depths are $n = 5, 4, 3, 2, 1, 0$: 6 concurrent activation frames $\\times 16\\text{ bytes} = 96\\text{ bytes}$.",
+                  "rubric": {
+                    "origin": "official",
+                    "criteria": [
+                      {
+                        "id": "00000000-0000-4000-8000-000000002115",
+                        "description": "Selects the single valid option",
+                        "marks": 4
+                      }
+                    ],
+                    "exemplar": "96 bytes",
+                    "acceptedAlternatives": [],
+                    "notes": ""
+                  },
+                  "sources": [],
+                  "options": [
+                    {
+                      "id": "00000000-0000-4000-8000-000000002111",
+                      "text": "96 bytes"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002112",
+                      "text": "80 bytes"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002113",
+                      "text": "64 bytes"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002114",
+                      "text": "112 bytes"
+                    }
+                  ],
+                  "correctOptionIds": [
+                    "00000000-0000-4000-8000-000000002111"
+                  ],
+                  "partialCredit": false
+                },
+                {
+                  "id": "00000000-0000-4000-8000-000000002120",
+                  "type": "single-choice",
+                  "number": "12",
+                  "prompt": "Which condition branch correctly implements `if (u < v)` when `u` and `v` are 32-bit **unsigned** integers?",
+                  "marks": 4,
+                  "topicIds": [
+                    "00000000-0000-4000-8000-000000000103"
+                  ],
+                  "conceptIds": [],
+                  "cognitiveLevel": "comprehension",
+                  "difficulty": "foundation",
+                  "hint": "Consider what happens when `u = 0` and `v = 0xFFFFFFFF`.",
+                  "explanation": "Unsigned values $\\ge 2^{31}$ have bit 31 set and would be treated as negative by signed comparisons (`BLT` or sign-bit tests); `BLTU` compares full unsigned magnitude.",
+                  "rubric": {
+                    "origin": "official",
+                    "criteria": [
+                      {
+                        "id": "00000000-0000-4000-8000-000000002125",
+                        "description": "Selects the single valid option",
+                        "marks": 4
+                      }
+                    ],
+                    "exemplar": "Unsigned less-than (`BLTU u, v, target`)",
+                    "acceptedAlternatives": [],
+                    "notes": ""
+                  },
+                  "sources": [],
+                  "options": [
+                    {
+                      "id": "00000000-0000-4000-8000-000000002121",
+                      "text": "Unsigned less-than (`BLTU u, v, target`)"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002122",
+                      "text": "Signed less-than (`BLT u, v, target`)"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002123",
+                      "text": "Branch if minus after subtraction (`SUB t, u, v` then `BLTZ t`)"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002124",
+                      "text": "Arithmetic shift comparison of bit 31 only"
+                    }
+                  ],
+                  "correctOptionIds": [
+                    "00000000-0000-4000-8000-000000002121"
+                  ],
+                  "partialCredit": false
+                },
+                {
+                  "id": "00000000-0000-4000-8000-000000002130",
+                  "type": "single-choice",
+                  "number": "13",
+                  "prompt": "A 32 KiB 4-way set-associative cache uses 64-byte blocks on a machine with 32-bit physical addresses. How many bits are in the tag, index and block-offset fields respectively?",
+                  "marks": 4,
+                  "topicIds": [
+                    "00000000-0000-4000-8000-000000000104"
+                  ],
+                  "conceptIds": [],
+                  "cognitiveLevel": "application",
+                  "difficulty": "standard",
+                  "hint": "Compute number of sets = cache size / (block size × associativity).",
+                  "explanation": "Block size $64 = 2^6 \\Rightarrow 6$ offset bits. Total blocks $= 32768 / 64 = 512$; with 4 ways there are $512 / 4 = 128 = 2^7$ sets $\\Rightarrow 7$ index bits. Tag $= 32 - 7 - 6 = 19$ bits.",
+                  "rubric": {
+                    "origin": "official",
+                    "criteria": [
+                      {
+                        "id": "00000000-0000-4000-8000-000000002135",
+                        "description": "Selects the single valid option",
+                        "marks": 4
+                      }
+                    ],
+                    "exemplar": "Tag 19 bits, index 7 bits, offset 6 bits",
+                    "acceptedAlternatives": [],
+                    "notes": ""
+                  },
+                  "sources": [],
+                  "options": [
+                    {
+                      "id": "00000000-0000-4000-8000-000000002131",
+                      "text": "Tag 19 bits, index 7 bits, offset 6 bits"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002132",
+                      "text": "Tag 17 bits, index 9 bits, offset 6 bits"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002133",
+                      "text": "Tag 19 bits, index 8 bits, offset 5 bits"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002134",
+                      "text": "Tag 20 bits, index 6 bits, offset 6 bits"
+                    }
+                  ],
+                  "correctOptionIds": [
+                    "00000000-0000-4000-8000-000000002131"
+                  ],
+                  "partialCredit": false
+                },
+                {
+                  "id": "00000000-0000-4000-8000-000000002140",
+                  "type": "single-choice",
+                  "number": "14",
+                  "prompt": "An L1 cache has a 1-cycle hit time and a 5% miss rate. L2 has a 12-cycle hit time and a 20% local miss rate to main memory (100-cycle penalty). What is the Average Memory Access Time (AMAT) in cycles?",
+                  "marks": 4,
+                  "topicIds": [
+                    "00000000-0000-4000-8000-000000000104"
+                  ],
+                  "conceptIds": [],
+                  "cognitiveLevel": "application",
+                  "difficulty": "standard",
+                  "hint": "Use $\\text{AMAT} = T_{\\text{L1}} + MR_{\\text{L1}}(T_{\\text{L2}} + MR_{\\text{L2}} \\cdot P_{\\text{mem}})$.",
+                  "explanation": "$\\text{AMAT} = 1 + 0.05 \\times (12 + 0.20 \\times 100) = 1 + 0.05 \\times 32 = 1 + 1.6 = 2.6$ cycles.",
+                  "rubric": {
+                    "origin": "official",
+                    "criteria": [
+                      {
+                        "id": "00000000-0000-4000-8000-000000002145",
+                        "description": "Selects the single valid option",
+                        "marks": 4
+                      }
+                    ],
+                    "exemplar": "2.6 cycles",
+                    "acceptedAlternatives": [],
+                    "notes": ""
+                  },
+                  "sources": [],
+                  "options": [
+                    {
+                      "id": "00000000-0000-4000-8000-000000002141",
+                      "text": "2.6 cycles"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002142",
+                      "text": "3.6 cycles"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002143",
+                      "text": "21.6 cycles"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002144",
+                      "text": "1.6 cycles"
+                    }
+                  ],
+                  "correctOptionIds": [
+                    "00000000-0000-4000-8000-000000002141"
+                  ],
+                  "partialCredit": false
+                },
+                {
+                  "id": "00000000-0000-4000-8000-000000002150",
+                  "type": "single-choice",
+                  "number": "15",
+                  "prompt": "Which pairing of cache write hit policy and write miss policy is standard in modern general-purpose CPU data caches to minimise main-memory write traffic?",
+                  "marks": 4,
+                  "topicIds": [
+                    "00000000-0000-4000-8000-000000000104"
+                  ],
+                  "conceptIds": [],
+                  "cognitiveLevel": "comprehension",
+                  "difficulty": "standard",
+                  "hint": "Consider which policy absorbs repeated writes to local stack variables.",
+                  "explanation": "Write-back coalesces repeated stores to the same cache line using a dirty bit, and write-allocate brings the line into cache on a store miss so subsequent nearby writes hit.",
+                  "rubric": {
+                    "origin": "official",
+                    "criteria": [
+                      {
+                        "id": "00000000-0000-4000-8000-000000002155",
+                        "description": "Selects the single valid option",
+                        "marks": 4
+                      }
+                    ],
+                    "exemplar": "Write-back with write-allocate",
+                    "acceptedAlternatives": [],
+                    "notes": ""
+                  },
+                  "sources": [],
+                  "options": [
+                    {
+                      "id": "00000000-0000-4000-8000-000000002151",
+                      "text": "Write-back with write-allocate"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002152",
+                      "text": "Write-through with write-allocate"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002153",
+                      "text": "Write-back with no-write-allocate"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002154",
+                      "text": "Write-through with no-write-allocate"
+                    }
+                  ],
+                  "correctOptionIds": [
+                    "00000000-0000-4000-8000-000000002151"
+                  ],
+                  "partialCredit": false
+                },
+                {
+                  "id": "00000000-0000-4000-8000-000000002160",
+                  "type": "single-choice",
+                  "number": "16",
+                  "prompt": "A system uses 32-bit virtual addresses, 4 KiB pages, and a two-level page table (10-bit outer index, 10-bit inner index, 4-byte PTEs). A process uses only two sparse regions: 2 MiB at `0x00000000` and 1 MiB at `0xFFC00000`. How much memory is occupied by its page-table structures?",
+                  "marks": 4,
+                  "topicIds": [
+                    "00000000-0000-4000-8000-000000000104"
+                  ],
+                  "conceptIds": [],
+                  "cognitiveLevel": "analysis",
+                  "difficulty": "challenging",
+                  "hint": "Check how much virtual address space a single 1024-entry inner page table spans.",
+                  "explanation": "Each second-level page table maps $2^{10} \\times 4\\text{ KiB} = 4\\text{ MiB}$ and occupies $1024 \\times 4 = 4\\text{ KiB}$. The 2 MiB region fits in one second-level table; the 1 MiB region at `0xFFC00000` fits in a second. Including the 4 KiB root directory: $4 + 4 + 4 = 12\\text{ KiB}$.",
+                  "rubric": {
+                    "origin": "official",
+                    "criteria": [
+                      {
+                        "id": "00000000-0000-4000-8000-000000002165",
+                        "description": "Selects the single valid option",
+                        "marks": 4
+                      }
+                    ],
+                    "exemplar": "12 KiB",
+                    "acceptedAlternatives": [],
+                    "notes": ""
+                  },
+                  "sources": [],
+                  "options": [
+                    {
+                      "id": "00000000-0000-4000-8000-000000002161",
+                      "text": "12 KiB"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002162",
+                      "text": "4 MiB"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002163",
+                      "text": "8 KiB"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002164",
+                      "text": "16 KiB"
+                    }
+                  ],
+                  "correctOptionIds": [
+                    "00000000-0000-4000-8000-000000002161"
+                  ],
+                  "partialCredit": false
+                },
+                {
+                  "id": "00000000-0000-4000-8000-000000002170",
+                  "type": "single-choice",
+                  "number": "17",
+                  "prompt": "What fundamentally distinguishes a synchronous processor exception (such as a page fault or illegal opcode) from an asynchronous hardware interrupt (such as a UART RX event)?",
+                  "marks": 4,
+                  "topicIds": [
+                    "00000000-0000-4000-8000-000000000105"
+                  ],
+                  "conceptIds": [],
+                  "cognitiveLevel": "comprehension",
+                  "difficulty": "foundation",
+                  "hint": "Ask whether re-running the exact same instruction sequence reproduces the event at the same PC.",
+                  "explanation": "Synchronous exceptions are direct consequences of executing a particular instruction at a reproducible point; hardware interrupts originate externally and occur between arbitrary instructions.",
+                  "rubric": {
+                    "origin": "official",
+                    "criteria": [
+                      {
+                        "id": "00000000-0000-4000-8000-000000002175",
+                        "description": "Selects the single valid option",
+                        "marks": 4
+                      }
+                    ],
+                    "exemplar": "An exception is caused deterministically by executing a specific instruction, whereas an interrupt arrives from an external source independently of instruction stream progress",
+                    "acceptedAlternatives": [],
+                    "notes": ""
+                  },
+                  "sources": [],
+                  "options": [
+                    {
+                      "id": "00000000-0000-4000-8000-000000002171",
+                      "text": "An exception is caused deterministically by executing a specific instruction, whereas an interrupt arrives from an external source independently of instruction stream progress"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002172",
+                      "text": "Exceptions always terminate the user process, whereas interrupts always return to user mode"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002173",
+                      "text": "Interrupts save the program counter in hardware, whereas exceptions leave PC unmodified"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002174",
+                      "text": "Exceptions can be masked by clearing the global interrupt-enable bit, whereas external interrupts cannot"
+                    }
+                  ],
+                  "correctOptionIds": [
+                    "00000000-0000-4000-8000-000000002171"
+                  ],
+                  "partialCredit": false
+                },
+                {
+                  "id": "00000000-0000-4000-8000-000000002180",
+                  "type": "single-choice",
+                  "number": "18",
+                  "prompt": "A microcontroller runs at 50 MHz. Longest non-interruptible critical section disables interrupts for 18 cycles, hardware context entry takes 12 cycles, and a higher-priority ISR can pre-empt for at most 70 cycles. What is the worst-case time from a lower-priority interrupt assertion until its first ISR instruction executes?",
+                  "marks": 4,
+                  "topicIds": [
+                    "00000000-0000-4000-8000-000000000105"
+                  ],
+                  "conceptIds": [],
+                  "cognitiveLevel": "application",
+                  "difficulty": "standard",
+                  "hint": "Sum critical-section masking, higher-priority pre-emption, and hardware entry cycles.",
+                  "explanation": "Worst-case latency $= 18 + 70 + 12 = 100$ cycles. At $50\\text{ MHz}$ ($20\\text{ ns/cycle}$), $100 \\times 20\\text{ ns} = 2000\\text{ ns} = 2.0\\text{ µs}$.",
+                  "rubric": {
+                    "origin": "official",
+                    "criteria": [
+                      {
+                        "id": "00000000-0000-4000-8000-000000002185",
+                        "description": "Selects the single valid option",
+                        "marks": 4
+                      }
+                    ],
+                    "exemplar": "2.0 µs",
+                    "acceptedAlternatives": [],
+                    "notes": ""
+                  },
+                  "sources": [],
+                  "options": [
+                    {
+                      "id": "00000000-0000-4000-8000-000000002181",
+                      "text": "2.0 µs"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002182",
+                      "text": "0.6 µs"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002183",
+                      "text": "1.64 µs"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002184",
+                      "text": "0.36 µs"
+                    }
+                  ],
+                  "correctOptionIds": [
+                    "00000000-0000-4000-8000-000000002181"
+                  ],
+                  "partialCredit": false
+                },
+                {
+                  "id": "00000000-0000-4000-8000-000000002190",
+                  "type": "single-choice",
+                  "number": "19",
+                  "prompt": "A 16-bit up-counting auto-reload timer is clocked from a 48 MHz bus through a prescaler dividing by $(PSC + 1)$ and wraps from `ARR` back to `0` on the tick after reaching `ARR` (period $= (PSC + 1)(ARR + 1)$ clock cycles). Which settings produce an exact 1 kHz periodic interrupt?",
+                  "marks": 4,
+                  "topicIds": [
+                    "00000000-0000-4000-8000-000000000106"
+                  ],
+                  "conceptIds": [],
+                  "cognitiveLevel": "application",
+                  "difficulty": "standard",
+                  "hint": "Verify both the product $(PSC+1)(ARR+1) = 48\\,000$ and the 16-bit register limit $65\\,535$.",
+                  "explanation": "$48\\,000\\,000 / 1000 = 48\\,000$ cycles. Both $(47+1)(999+1) = 48 \\times 1000 = 48\\,000$ and $(0+1)(47999+1) = 48\\,000$ fit within the 16-bit `ARR` limit ($\\le 65535$).",
+                  "rubric": {
+                    "origin": "official",
+                    "criteria": [
+                      {
+                        "id": "00000000-0000-4000-8000-000000002195",
+                        "description": "Selects the single valid option",
+                        "marks": 4
+                      }
+                    ],
+                    "exemplar": "Both `PSC = 47, ARR = 999` and `PSC = 0, ARR = 47999`",
+                    "acceptedAlternatives": [],
+                    "notes": ""
+                  },
+                  "sources": [],
+                  "options": [
+                    {
+                      "id": "00000000-0000-4000-8000-000000002191",
+                      "text": "`PSC = 47`, `ARR = 999`"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002192",
+                      "text": "`PSC = 48`, `ARR = 1000`"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002193",
+                      "text": "`PSC = 0`, `ARR = 47999`"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002194",
+                      "text": "Both `PSC = 47, ARR = 999` and `PSC = 0, ARR = 47999`"
+                    }
+                  ],
+                  "correctOptionIds": [
+                    "00000000-0000-4000-8000-000000002194"
+                  ],
+                  "partialCredit": false
+                },
+                {
+                  "id": "00000000-0000-4000-8000-000000002200",
+                  "type": "single-choice",
+                  "number": "20",
+                  "prompt": "What is the primary architectural purpose of a hardware watchdog timer in an embedded system?",
+                  "marks": 4,
+                  "topicIds": [
+                    "00000000-0000-4000-8000-000000000106"
+                  ],
+                  "conceptIds": [],
+                  "cognitiveLevel": "comprehension",
+                  "difficulty": "foundation",
+                  "hint": "Think about recovery from unrecoverable software hangs in unattended devices.",
+                  "explanation": "An independent watchdog counter forces a hardware reset if a wedged task, deadlock or runaway loop prevents periodic \"kick\" writes.",
+                  "rubric": {
+                    "origin": "official",
+                    "criteria": [
+                      {
+                        "id": "00000000-0000-4000-8000-000000002205",
+                        "description": "Selects the single valid option",
+                        "marks": 4
+                      }
+                    ],
+                    "exemplar": "Reset the system automatically if software fails to refresh the counter within a bounded deadline",
+                    "acceptedAlternatives": [],
+                    "notes": ""
+                  },
+                  "sources": [],
+                  "options": [
+                    {
+                      "id": "00000000-0000-4000-8000-000000002201",
+                      "text": "Reset the system automatically if software fails to refresh the counter within a bounded deadline"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002202",
+                      "text": "Provide sub-nanosecond timestamps for profiling cache misses"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002203",
+                      "text": "Prevent priority inversion between nested interrupt handlers"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002204",
+                      "text": "Throttle CPU clock frequency when die temperature rises"
+                    }
+                  ],
+                  "correctOptionIds": [
+                    "00000000-0000-4000-8000-000000002201"
+                  ],
+                  "partialCredit": false
+                },
+                {
+                  "id": "00000000-0000-4000-8000-000000002210",
+                  "type": "single-choice",
+                  "number": "21",
+                  "prompt": "A program executes $2 \\times 10^9$ instructions on a 2.5 GHz processor: 50% ALU (CPI 1), 30% loads/stores (CPI 2), and 20% branches (CPI 2.5). What is its CPU execution time?",
+                  "marks": 4,
+                  "topicIds": [
+                    "00000000-0000-4000-8000-000000000107"
+                  ],
+                  "conceptIds": [],
+                  "cognitiveLevel": "application",
+                  "difficulty": "standard",
+                  "hint": "Compute weighted average CPI first, then divide total cycles by clock rate.",
+                  "explanation": "Average $\\text{CPI} = 0.5(1) + 0.3(2) + 0.2(2.5) = 0.5 + 0.6 + 0.5 = 1.6$. $\\text{CPU time} = (2 \\times 10^9 \\times 1.6) / (2.5 \\times 10^9) = 1.28\\text{ s}$.",
+                  "rubric": {
+                    "origin": "official",
+                    "criteria": [
+                      {
+                        "id": "00000000-0000-4000-8000-000000002215",
+                        "description": "Selects the single valid option",
+                        "marks": 4
+                      }
+                    ],
+                    "exemplar": "1.28 s",
+                    "acceptedAlternatives": [],
+                    "notes": ""
+                  },
+                  "sources": [],
+                  "options": [
+                    {
+                      "id": "00000000-0000-4000-8000-000000002211",
+                      "text": "1.28 s"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002212",
+                      "text": "0.80 s"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002213",
+                      "text": "1.60 s"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002214",
+                      "text": "2.00 s"
+                    }
+                  ],
+                  "correctOptionIds": [
+                    "00000000-0000-4000-8000-000000002211"
+                  ],
+                  "partialCredit": false
+                },
+                {
+                  "id": "00000000-0000-4000-8000-000000002220",
+                  "type": "single-choice",
+                  "number": "22",
+                  "prompt": "According to Amdahl’s Law, if 80% of a workload’s runtime can be parallelised across $N = 8$ cores with zero overhead and the remaining 20% is strictly serial, what is the overall speedup?",
+                  "marks": 4,
+                  "topicIds": [
+                    "00000000-0000-4000-8000-000000000107"
+                  ],
+                  "conceptIds": [],
+                  "cognitiveLevel": "application",
+                  "difficulty": "standard",
+                  "hint": "Apply $S = 1 / ((1 - f) + f / N)$.",
+                  "explanation": "$\\text{Speedup} = \\frac{1}{(1 - 0.8) + 0.8 / 8} = \\frac{1}{0.2 + 0.1} = \\frac{1}{0.3} \\approx 3.33\\times$.",
+                  "rubric": {
+                    "origin": "official",
+                    "criteria": [
+                      {
+                        "id": "00000000-0000-4000-8000-000000002225",
+                        "description": "Selects the single valid option",
+                        "marks": 4
+                      }
+                    ],
+                    "exemplar": "$3.33\\times$",
+                    "acceptedAlternatives": [],
+                    "notes": ""
+                  },
+                  "sources": [],
+                  "options": [
+                    {
+                      "id": "00000000-0000-4000-8000-000000002221",
+                      "text": "$3.33\\times$"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002222",
+                      "text": "$4.00\\times$"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002223",
+                      "text": "$5.00\\times$"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002224",
+                      "text": "$6.40\\times$"
+                    }
+                  ],
+                  "correctOptionIds": [
+                    "00000000-0000-4000-8000-000000002221"
+                  ],
+                  "partialCredit": false
+                },
+                {
+                  "id": "00000000-0000-4000-8000-000000002230",
+                  "type": "single-choice",
+                  "number": "23",
+                  "prompt": "Compiler optimisation `-O2` reduces dynamic instruction count on a benchmark by 25%, but raises average CPI from 1.20 to 1.44 while clock frequency is unchanged. What happens to actual program performance?",
+                  "marks": 4,
+                  "topicIds": [
+                    "00000000-0000-4000-8000-000000000107"
+                  ],
+                  "conceptIds": [],
+                  "cognitiveLevel": "evaluation",
+                  "difficulty": "challenging",
+                  "hint": "Compare the product $\\text{IC} \\times \\text{CPI}$ before and after optimisation.",
+                  "explanation": "New execution time ratio $= 0.75 \\times (1.44 / 1.20) = 0.75 \\times 1.20 = 0.90$. Runtime is $0.90\\times$, so speedup $= 1 / 0.90 = 1.111\\times$ ($+11.1\\%$).",
+                  "rubric": {
+                    "origin": "official",
+                    "criteria": [
+                      {
+                        "id": "00000000-0000-4000-8000-000000002235",
+                        "description": "Selects the single valid option",
+                        "marks": 4
+                      }
+                    ],
+                    "exemplar": "Performance increases by $11.1\\%$ (execution time drops to $0.90\\times$ original)",
+                    "acceptedAlternatives": [],
+                    "notes": ""
+                  },
+                  "sources": [],
+                  "options": [
+                    {
+                      "id": "00000000-0000-4000-8000-000000002231",
+                      "text": "Performance increases by $11.1\\%$ (execution time drops to $0.90\\times$ original)"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002232",
+                      "text": "Performance is unchanged because instruction reduction and CPI increase cancel"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002233",
+                      "text": "Performance decreases by $10\\%$"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002234",
+                      "text": "MIPS increases and therefore runtime must fall by $25\\%$"
+                    }
+                  ],
+                  "correctOptionIds": [
+                    "00000000-0000-4000-8000-000000002231"
+                  ],
+                  "partialCredit": false
+                },
+                {
+                  "id": "00000000-0000-4000-8000-000000002240",
+                  "type": "single-choice",
+                  "number": "24",
+                  "prompt": "In a synchronous sequential circuit, flip-flop clock-to-Q delay is $t_{\\text{clk-q}} = 80\\text{ ps}$, longest combinational path delay is $t_{\\text{comb}} = 310\\text{ ps}$, flip-flop setup time is $t_{\\text{su}} = 60\\text{ ps}$, hold time is $t_h = 40\\text{ ps}$, and clock skew is zero. What is the maximum reliable clock frequency?",
+                  "marks": 4,
+                  "topicIds": [
+                    "00000000-0000-4000-8000-000000000108"
+                  ],
+                  "conceptIds": [],
+                  "cognitiveLevel": "application",
+                  "difficulty": "standard",
+                  "hint": "Hold time checks fast paths; setup time plus clock-to-Q plus longest logic path determines minimum period.",
+                  "explanation": "Minimum clock period $T_{\\min} = t_{\\text{clk-q}} + t_{\\text{comb}} + t_{\\text{su}} = 80 + 310 + 60 = 450\\text{ ps}$ (hold time constrains minimum path delay, not maximum clock rate). $f_{\\max} = 1 / 450\\text{ ps} \\approx 2.22\\text{ GHz}$.",
+                  "rubric": {
+                    "origin": "official",
+                    "criteria": [
+                      {
+                        "id": "00000000-0000-4000-8000-000000002245",
+                        "description": "Selects the single valid option",
+                        "marks": 4
+                      }
+                    ],
+                    "exemplar": "$2.22\\text{ GHz}$",
+                    "acceptedAlternatives": [],
+                    "notes": ""
+                  },
+                  "sources": [],
+                  "options": [
+                    {
+                      "id": "00000000-0000-4000-8000-000000002241",
+                      "text": "$2.22\\text{ GHz}$"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002242",
+                      "text": "$2.04\\text{ GHz}$"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002243",
+                      "text": "$2.56\\text{ GHz}$"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002244",
+                      "text": "$3.23\\text{ GHz}$"
+                    }
+                  ],
+                  "correctOptionIds": [
+                    "00000000-0000-4000-8000-000000002241"
+                  ],
+                  "partialCredit": false
+                },
+                {
+                  "id": "00000000-0000-4000-8000-000000002250",
+                  "type": "single-choice",
+                  "number": "25",
+                  "prompt": "Which simplified sum-of-products expression is equivalent to $F(A, B, C) = \\overline{A}BC + ABC + AB\\overline{C}$?",
+                  "marks": 4,
+                  "topicIds": [
+                    "00000000-0000-4000-8000-000000000108"
+                  ],
+                  "conceptIds": [],
+                  "cognitiveLevel": "application",
+                  "difficulty": "foundation",
+                  "hint": "Duplicate the middle minterm $ABC$ and factor each pair.",
+                  "explanation": "Group $(\\overline{A}BC + ABC) = BC$ and $(ABC + AB\\overline{C}) = AB$ by idempotence ($X + X = X$), giving $F = BC + AB$.",
+                  "rubric": {
+                    "origin": "official",
+                    "criteria": [
+                      {
+                        "id": "00000000-0000-4000-8000-000000002255",
+                        "description": "Selects the single valid option",
+                        "marks": 4
+                      }
+                    ],
+                    "exemplar": "$BC + AB$",
+                    "acceptedAlternatives": [],
+                    "notes": ""
+                  },
+                  "sources": [],
+                  "options": [
+                    {
+                      "id": "00000000-0000-4000-8000-000000002251",
+                      "text": "$BC + AB$"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002252",
+                      "text": "$AC + BC$"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002253",
+                      "text": "$A + BC$"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000002254",
+                      "text": "$B(A \\oplus C)$"
+                    }
+                  ],
+                  "correctOptionIds": [
+                    "00000000-0000-4000-8000-000000002251"
+                  ],
+                  "partialCredit": false
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "archived": false
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000400",
+      "subjectId": "00000000-0000-4000-8000-000000000001",
+      "origin": "example",
+      "createdAt": 1765000000000,
+      "updatedAt": 1765000000000,
+      "versions": [
+        {
+          "id": "00000000-0000-4000-8000-000000000401",
+          "examId": "00000000-0000-4000-8000-000000000400",
+          "versionNumber": 1,
+          "createdAt": 1765000000000,
+          "title": "Computer Systems — Mock Examination II (Mixed Written, Numerical & Programming)",
+          "instructions": "Answer both sections. Total available: 50 marks. Objective questions are marked deterministically; written and programming questions use rubric-based evaluation.",
+          "conditions": {
+            "durationMinutes": 75,
+            "negativeMarking": {
+              "enabled": false,
+              "penaltyFraction": 0.25,
+              "allowNegativeTotal": false
+            },
+            "permittedResources": "C99 integer width header reference (<stdint.h>) permitted."
+          },
+          "sections": [
+            {
+              "id": "00000000-0000-4000-8000-000000000402",
+              "title": "Section A — Short & Objective Questions",
+              "instructions": "Answer all questions in Section A.",
+              "questions": [
+                {
+                  "id": "00000000-0000-4000-8000-000000000410",
+                  "type": "multiple-choice",
+                  "number": "1",
+                  "prompt": "Select **all** causes of a cache miss under the classic 3C taxonomy that can still occur in a fully associative cache of finite capacity.",
+                  "marks": 3,
+                  "topicIds": [
+                    "00000000-0000-4000-8000-000000000104"
+                  ],
+                  "conceptIds": [],
+                  "cognitiveLevel": "comprehension",
+                  "difficulty": "standard",
+                  "hint": "Consider which miss category is defined strictly by limited associativity.",
+                  "explanation": "Compulsory (cold) misses happen on first reference regardless of placement; capacity misses happen whenever working set exceeds cache size. Conflict misses vanish in a fully associative cache.",
+                  "rubric": {
+                    "origin": "official",
+                    "criteria": [],
+                    "exemplar": "Compulsory misses and capacity misses",
+                    "acceptedAlternatives": [],
+                    "notes": ""
+                  },
+                  "sources": [],
+                  "options": [
+                    {
+                      "id": "00000000-0000-4000-8000-000000000411",
+                      "text": "Compulsory (cold-start) misses"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000000412",
+                      "text": "Capacity misses"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000000413",
+                      "text": "Conflict (collision) misses"
+                    }
+                  ],
+                  "correctOptionIds": [
+                    "00000000-0000-4000-8000-000000000411",
+                    "00000000-0000-4000-8000-000000000412"
+                  ],
+                  "partialCredit": true
+                },
+                {
+                  "id": "00000000-0000-4000-8000-000000000420",
+                  "type": "true-false",
+                  "number": "2",
+                  "prompt": "In IEEE-754 binary32 arithmetic, floating-point addition is strictly associative: `(a + b) + c == a + (b + c)` for all finite floats `a, b, c`.",
+                  "marks": 2,
+                  "topicIds": [
+                    "00000000-0000-4000-8000-000000000100"
+                  ],
+                  "conceptIds": [],
+                  "cognitiveLevel": "comprehension",
+                  "difficulty": "foundation",
+                  "hint": "Try adding $10^{20}$, $-10^{20}$ and $1$ in different groupings.",
+                  "explanation": "Rounding after each intermediate operation causes absorption; e.g. `(1e20 + -1e20) + 1 = 1` whereas `1e20 + (-1e20 + 1) = 0`.",
+                  "rubric": {
+                    "origin": "official",
+                    "criteria": [],
+                    "exemplar": "False",
+                    "acceptedAlternatives": [],
+                    "notes": ""
+                  },
+                  "sources": [],
+                  "options": [
+                    {
+                      "id": "00000000-0000-4000-8000-000000000421",
+                      "text": "True"
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000000422",
+                      "text": "False"
+                    }
+                  ],
+                  "correctOptionIds": [
+                    "00000000-0000-4000-8000-000000000422"
+                  ],
+                  "partialCredit": false
+                },
+                {
+                  "id": "00000000-0000-4000-8000-000000000430",
+                  "type": "numerical",
+                  "number": "3",
+                  "prompt": "A direct-mapped L1 instruction cache has a hit time of 1 ns and a miss rate of 4%. Main memory miss penalty is 65 ns. Calculate the Average Memory Access Time (AMAT) in nanoseconds.",
+                  "marks": 4,
+                  "topicIds": [
+                    "00000000-0000-4000-8000-000000000104",
+                    "00000000-0000-4000-8000-000000000107"
+                  ],
+                  "conceptIds": [],
+                  "cognitiveLevel": "application",
+                  "difficulty": "standard",
+                  "hint": "AMAT = Hit time + Miss rate × Miss penalty.",
+                  "explanation": "$\\text{AMAT} = 1 + 0.04 \\times 65 = 1 + 2.6 = 3.6\\text{ ns}$.",
+                  "rubric": {
+                    "origin": "official",
+                    "criteria": [
+                      {
+                        "id": "00000000-0000-4000-8000-000000000431",
+                        "description": "Correct AMAT value in ns",
+                        "marks": 4
+                      }
+                    ],
+                    "exemplar": "3.6 ns",
+                    "acceptedAlternatives": [],
+                    "notes": ""
+                  },
+                  "sources": [],
+                  "answer": 3.6,
+                  "absoluteTolerance": 0.02,
+                  "relativeTolerance": null,
+                  "unit": "ns"
+                },
+                {
+                  "id": "00000000-0000-4000-8000-000000000440",
+                  "type": "fill-blank",
+                  "number": "4",
+                  "prompt": "In a two-level memory hierarchy, reading adjacent array elements sequentially exploits ___ locality, whereas repeatedly reading a loop counter variable exploits ___ locality.",
+                  "marks": 4,
+                  "topicIds": [
+                    "00000000-0000-4000-8000-000000000104"
+                  ],
+                  "conceptIds": [],
+                  "cognitiveLevel": "recall",
+                  "difficulty": "foundation",
+                  "hint": "Think of space versus time.",
+                  "explanation": "Nearby addresses correspond to spatial locality; re-referencing the same address within a short interval corresponds to temporal locality.",
+                  "rubric": {
+                    "origin": "official",
+                    "criteria": [],
+                    "exemplar": "spatial; temporal",
+                    "acceptedAlternatives": [],
+                    "notes": ""
+                  },
+                  "sources": [],
+                  "blanks": [
+                    [
+                      "spatial"
+                    ],
+                    [
+                      "temporal"
+                    ]
+                  ],
+                  "caseSensitive": false
+                },
+                {
+                  "id": "00000000-0000-4000-8000-000000000450",
+                  "type": "math-expression",
+                  "number": "5",
+                  "prompt": "Write Amdahl’s Law as an algebraic formula for maximum theoretical speedup in terms of parallelisable fraction `f` as the number of processors tends to infinity ($N \\to \\infty$).",
+                  "marks": 4,
+                  "topicIds": [
+                    "00000000-0000-4000-8000-000000000107"
+                  ],
+                  "conceptIds": [],
+                  "cognitiveLevel": "comprehension",
+                  "difficulty": "standard",
+                  "hint": "Take the limit of $1 / ((1 - f) + f / N)$ as $N \\to \\infty$.",
+                  "explanation": "As $N \\to \\infty$, $f / N \\to 0$, leaving $S_{\\max} = 1 / (1 - f)$.",
+                  "rubric": {
+                    "origin": "official",
+                    "criteria": [
+                      {
+                        "id": "00000000-0000-4000-8000-000000000451",
+                        "description": "States reciprocal of serial fraction 1/(1-f)",
+                        "marks": 4
+                      }
+                    ],
+                    "exemplar": "1/(1-f)",
+                    "acceptedAlternatives": [
+                      "1 / (1 - f)",
+                      "(1-f)^(-1)",
+                      "(1-f)^-1"
+                    ],
+                    "notes": ""
+                  },
+                  "sources": [],
+                  "exactAnswers": [
+                    "1/(1-f)",
+                    "(1-f)^(-1)",
+                    "(1-f)^-1"
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000403",
+              "title": "Section B — Structured, Written & Programming Questions",
+              "instructions": "Show clear reasoning and handle boundary conditions.",
+              "questions": [
+                {
+                  "id": "00000000-0000-4000-8000-000000000460",
+                  "type": "short-text",
+                  "number": "6",
+                  "prompt": "Explain concisely why disabling interrupts inside a spinlock critical section on a single-core system prevents deadlock with an interrupt service routine that acquires the same state.",
+                  "marks": 5,
+                  "topicIds": [
+                    "00000000-0000-4000-8000-000000000105"
+                  ],
+                  "conceptIds": [],
+                  "cognitiveLevel": "analysis",
+                  "difficulty": "standard",
+                  "hint": "Consider what happens if the ISR preempts the thread already holding the lock on the only core.",
+                  "explanation": "If an ISR interrupts the lock holder on a uniprocessor and spins waiting for that lock, the interrupted thread can never resume to release it.",
+                  "rubric": {
+                    "origin": "official",
+                    "criteria": [
+                      {
+                        "id": "00000000-0000-4000-8000-000000000461",
+                        "description": "Identifies preemption while lock is held by interrupted thread",
+                        "marks": 2
+                      },
+                      {
+                        "id": "00000000-0000-4000-8000-000000000462",
+                        "description": "Explains that on a single core the interrupted holder cannot run to release the lock while the ISR spins",
+                        "marks": 3
+                      }
+                    ],
+                    "exemplar": "If an interrupt fires while foreground code holds the spinlock and the ISR tries to acquire the same lock, the ISR spins forever because on a single core the preempted holder can never execute to release it. Masking interrupts before acquiring the lock prevents this preemption.",
+                    "acceptedAlternatives": [],
+                    "notes": ""
+                  },
+                  "sources": [],
+                  "exactAnswers": []
+                },
+                {
+                  "id": "00000000-0000-4000-8000-000000000470",
+                  "type": "extended-text",
+                  "number": "7",
+                  "prompt": "Compare **polled I/O**, **interrupt-driven I/O**, and **Direct Memory Access (DMA)** for transferring a 64 KiB block from a storage controller into main memory. Discuss CPU utilisation, latency overhead for tiny transfers, and cache-coherency considerations.",
+                  "marks": 10,
+                  "topicIds": [
+                    "00000000-0000-4000-8000-000000000105",
+                    "00000000-0000-4000-8000-000000000104"
+                  ],
+                  "conceptIds": [],
+                  "cognitiveLevel": "evaluation",
+                  "difficulty": "challenging",
+                  "hint": "Contrast per-byte CPU work against setup cost and stale cache lines.",
+                  "explanation": "Polled I/O ties up 100% of the CPU checking status flags but avoids context-switch cost for tiny reads. Interrupt-driven I/O frees the CPU between words yet incurs high trap overhead per byte/word at high data rates. DMA amortises one descriptor setup and one completion interrupt across the whole 64 KiB block, requiring cache flush/invalidation or coherent bus snooping.",
+                  "rubric": {
+                    "origin": "official",
+                    "criteria": [
+                      {
+                        "id": "00000000-0000-4000-8000-000000000471",
+                        "description": "Polled I/O: busy-wait CPU waste vs low per-byte setup latency",
+                        "marks": 3
+                      },
+                      {
+                        "id": "00000000-0000-4000-8000-000000000472",
+                        "description": "Interrupt-driven I/O: overlaps compute with slow I/O but suffers high per-word ISR overhead on bulk transfers",
+                        "marks": 3
+                      },
+                      {
+                        "id": "00000000-0000-4000-8000-000000000473",
+                        "description": "DMA: single setup + completion interrupt for 64 KiB block",
+                        "marks": 2
+                      },
+                      {
+                        "id": "00000000-0000-4000-8000-000000000474",
+                        "description": "Cache coherency / stale cache lines or bus snooping requirement under DMA",
+                        "marks": 2
+                      }
+                    ],
+                    "exemplar": "Polled I/O repeatedly reads a device status register on the CPU, giving minimal setup latency for 1–4 byte transfers but wasting CPU cycles across a 64 KiB transfer. Interrupt-driven I/O lets the CPU execute other work until data arrives, but taking an ISR trap per word on 64 KiB overwhelms the processor with context-save overhead. DMA programs source, destination and length once; the DMA engine transfers the 64 KiB directly to RAM and raises a single completion interrupt. Because DMA bypasses the CPU core, dirty or cached lines covering the buffer must be flushed/invalidated or kept coherent via hardware bus snooping.",
+                    "acceptedAlternatives": [],
+                    "notes": ""
+                  },
+                  "sources": [],
+                  "exactAnswers": []
+                },
+                {
+                  "id": "00000000-0000-4000-8000-000000000480",
+                  "type": "programming",
+                  "number": "8",
+                  "prompt": "Write a C function `uint32_t extract_bits(uint32_t word, unsigned lsb, unsigned width)` that extracts `width` contiguous bits starting at bit position `lsb` ($0 \\le \\text{lsb} < 32$, $1 \\le \\text{width} \\le 32 - \\text{lsb}$) and returns them right-aligned in the least significant bits. Avoid undefined shift behaviour when `width == 32`.",
+                  "marks": 10,
+                  "topicIds": [
+                    "00000000-0000-4000-8000-000000000100",
+                    "00000000-0000-4000-8000-000000000102"
+                  ],
+                  "conceptIds": [],
+                  "cognitiveLevel": "synthesis",
+                  "difficulty": "challenging",
+                  "hint": "Shifting a 32-bit integer by 32 in C (`1u << 32`) is undefined behaviour.",
+                  "explanation": "Right-shift `word >> lsb`, then mask with `width == 32 ? 0xFFFFFFFFu : ((1u << width) - 1u)` (or `~0u >> (32 - width)`).",
+                  "rubric": {
+                    "origin": "official",
+                    "criteria": [
+                      {
+                        "id": "00000000-0000-4000-8000-000000000481",
+                        "description": "Shifts word right by lsb using unsigned arithmetic",
+                        "marks": 3
+                      },
+                      {
+                        "id": "00000000-0000-4000-8000-000000000482",
+                        "description": "Constructs an exact width-bit mask",
+                        "marks": 4
+                      },
+                      {
+                        "id": "00000000-0000-4000-8000-000000000483",
+                        "description": "Avoids undefined 32-bit shift when width == 32",
+                        "marks": 3
+                      }
+                    ],
+                    "exemplar": "uint32_t extract_bits(uint32_t word, unsigned lsb, unsigned width) {\n  uint32_t mask = (width == 32) ? 0xFFFFFFFFu : ((1u << width) - 1u);\n  return (word >> lsb) & mask;\n}",
+                    "acceptedAlternatives": [
+                      "return (word >> lsb) & (~0u >> (32 - width));"
+                    ],
+                    "notes": "Static review only; never execute student C code on host."
+                  },
+                  "sources": [],
+                  "language": "c",
+                  "starterCode": "#include <stdint.h>\n\nuint32_t extract_bits(uint32_t word, unsigned lsb, unsigned width) {\n  // Your implementation here\n}\n"
+                },
+                {
+                  "id": "00000000-0000-4000-8000-000000000490",
+                  "type": "multi-part",
+                  "number": "9",
+                  "prompt": "A 16-bit timer is driven by a 24 MHz peripheral clock with prescaler register `PSC = 23`.",
+                  "marks": 8,
+                  "topicIds": [
+                    "00000000-0000-4000-8000-000000000106"
+                  ],
+                  "conceptIds": [],
+                  "cognitiveLevel": "application",
+                  "difficulty": "standard",
+                  "hint": "Effective counter clock = 24 MHz / (PSC + 1).",
+                  "explanation": "Part (a): 24 MHz / 24 = 1 MHz (1 µs per tick), so 2.5 ms = 2500 ticks, `ARR = 2499`. Part (b): 25% high duty requires `CCR = 625`.",
+                  "rubric": {
+                    "origin": "official",
+                    "criteria": [],
+                    "exemplar": "",
+                    "acceptedAlternatives": [],
+                    "notes": ""
+                  },
+                  "sources": [],
+                  "parts": [
+                    {
+                      "id": "00000000-0000-4000-8000-000000000491",
+                      "type": "numerical",
+                      "number": "9(a)",
+                      "prompt": "What auto-reload register value `ARR` yields an exact 2.5 ms period when the timer counts `0` through `ARR` inclusive?",
+                      "marks": 4,
+                      "topicIds": [
+                        "00000000-0000-4000-8000-000000000106"
+                      ],
+                      "conceptIds": [],
+                      "cognitiveLevel": "application",
+                      "difficulty": "standard",
+                      "hint": "Subtract 1 from the tick count.",
+                      "explanation": "$24\\text{ MHz} / (23 + 1) = 1\\text{ MHz}$. $2.5\\text{ ms} \\times 1000\\text{ ticks/ms} = 2500$ ticks, so $\\text{ARR} = 2499$.",
+                      "rubric": {
+                        "origin": "official",
+                        "criteria": [],
+                        "exemplar": "2499",
+                        "acceptedAlternatives": [],
+                        "notes": ""
+                      },
+                      "sources": [],
+                      "answer": 2499,
+                      "absoluteTolerance": 0,
+                      "relativeTolerance": null,
+                      "unit": ""
+                    },
+                    {
+                      "id": "00000000-0000-4000-8000-000000000492",
+                      "type": "numerical",
+                      "number": "9(b)",
+                      "prompt": "In edge-aligned PWM mode (output high while `CNT < CCR`), what compare value `CCR` gives an exact 25% duty cycle for that period?",
+                      "marks": 4,
+                      "topicIds": [
+                        "00000000-0000-4000-8000-000000000106"
+                      ],
+                      "conceptIds": [],
+                      "cognitiveLevel": "application",
+                      "difficulty": "standard",
+                      "hint": "25% of 2500 total counts per period.",
+                      "explanation": "$0.25 \\times 2500 = 625$ counts (`CNT = 0..624`).",
+                      "rubric": {
+                        "origin": "official",
+                        "criteria": [],
+                        "exemplar": "625",
+                        "acceptedAlternatives": [],
+                        "notes": ""
+                      },
+                      "sources": [],
+                      "answer": 625,
+                      "absoluteTolerance": 0,
+                      "relativeTolerance": null,
+                      "unit": ""
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "archived": false
+    }
+  ],
+  "attempts": [],
+  "evidence": []
+}

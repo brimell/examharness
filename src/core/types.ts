@@ -381,6 +381,62 @@ export interface GenerationJob {
   examId: Id | null;
 }
 
+export interface ChatAttachmentSummary {
+  name: string;
+  kind: DocumentKind;
+  characters: number;
+}
+
+export interface ChatPendingAttachment extends ChatAttachmentSummary {
+  markdown: string;
+  notices: string[];
+}
+
+export interface ChatCreatedSubjectRef {
+  id: Id;
+  name: string;
+  action: 'created' | 'updated';
+  topicCount: number;
+}
+
+export interface ChatCreatedExamRef {
+  id: Id;
+  subjectId: Id;
+  subjectName: string;
+  title: string;
+  questionCount: number;
+  totalMarks: number;
+}
+
+export interface ChatImportedDocRef {
+  id: Id;
+  subjectId: Id;
+  name: string;
+  duplicate: boolean;
+}
+
+export type ChatMessageStatus = 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled' | 'interrupted';
+
+export interface ChatMessage {
+  id: Id;
+  role: 'user' | 'assistant';
+  text: string;
+  createdAt: Millis;
+  subjectId: Id | null;
+  attachments: ChatAttachmentSummary[];
+  /** Temporary attachment payloads retained only while an assistant worker turn is in flight. */
+  pendingAttachments?: ChatPendingAttachment[];
+  saveAttachmentsAsDocuments?: boolean;
+  status: ChatMessageStatus;
+  requestId: Id | null;
+  taskId: Id | null;
+  error: string | null;
+  createdSubjects: ChatCreatedSubjectRef[];
+  createdExams: ChatCreatedExamRef[];
+  importedDocuments: ChatImportedDocRef[];
+  warnings: string[];
+}
+
 export interface ExamHarnessState {
   version: typeof DATA_FORMAT_VERSION;
   revision: number;
@@ -391,4 +447,5 @@ export interface ExamHarnessState {
   attempts: ExamAttempt[];
   evidence: AssessmentEvidence[];
   jobs: GenerationJob[];
+  chatMessages: ChatMessage[];
 }

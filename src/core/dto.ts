@@ -1,8 +1,8 @@
 import type {
-  AssessmentEvidence, AttemptSummary, Exam, ExamAttempt, ExamSection, ExamVersion, GenerationJob,
+  AssessmentEvidence, ChatMessage, Exam, ExamAttempt, ExamSection, ExamVersion, GenerationJob,
   Id, MarkingResult, PluginSettings, Question, SourceDocument, Subject,
 } from './types.ts';
-import type { SubjectAnalytics } from './analytics.ts';
+import type { AttemptSummary, SubjectAnalytics } from './analytics.ts';
 
 /**
  * Strip solution keys, rubrics and explanations from a question for an unsubmitted attempt.
@@ -94,6 +94,10 @@ export interface JobView extends Omit<GenerationJob, 'config'> {
   activity?: string;
 }
 
+export interface ChatMessageView extends Omit<ChatMessage, 'pendingAttachments' | 'saveAttachmentsAsDocuments'> {
+  activity?: string;
+}
+
 export interface AppSnapshot {
   revision: number;
   now: number;
@@ -106,6 +110,7 @@ export interface AppSnapshot {
   analytics: Record<Id, SubjectAnalytics>;
   evidenceCount: number;
   jobs: JobView[];
+  chatMessages: ChatMessageView[];
   graph: {
     concepts: GraphConceptView[];
     prerequisites: { from: Id; to: Id }[];
