@@ -119,10 +119,7 @@ export function renderOverview(container: HTMLElement, snap: AppSnapshot, ui: Ui
   coveragePanel.append(coverageGrid);
   container.append(coveragePanel);
 
-  // Two-column main grid: Subjects & Target Grades / Recommended Next Assessment + Weakest Topics
-  const twoCol = el('div', 'eh-two-col');
-
-  // Left: Subjects, Target Grades, Coverage & Upcoming Dates
+  // Subjects, Target Grades, Coverage & Upcoming Dates
   const subPanel = el('section', 'eh-panel');
   const subHead = el('div', 'eh-spread eh-panel-head');
   subHead.append(el('h3', 'eh-h3', 'Subjects, Target Grades & Coverage'));
@@ -182,10 +179,6 @@ export function renderOverview(container: HTMLElement, snap: AppSnapshot, ui: Ui
   }
   subTable.append(subThead, subTbody);
   subPanel.append(subTable);
-  twoCol.append(subPanel);
-
-  // Right: Recommended Next Assessment & Weakest Topics
-  const rightCol = el('div', 'eh-stack');
 
   const recPanel = el('section', 'eh-panel');
   recPanel.append(el('h3', 'eh-h3', 'Recommended Next Assessment'));
@@ -234,7 +227,6 @@ export function renderOverview(container: HTMLElement, snap: AppSnapshot, ui: Ui
     ui.button(row, 'View Analytics', () => ui.navigate({ tab: 'analytics', subjectId: primarySubject.id }), signal);
     recPanel.append(row);
   }
-  rightCol.append(recPanel);
 
   // Weakest topics & priorities across subjects
   const weakPanel = el('section', 'eh-panel');
@@ -256,9 +248,8 @@ export function renderOverview(container: HTMLElement, snap: AppSnapshot, ui: Ui
     }
     weakPanel.append(list);
   }
-  rightCol.append(weakPanel);
-  twoCol.append(rightCol);
-  container.append(twoCol);
+  // Keep recommendations above the subjects table, with full width for each panel.
+  container.append(recPanel, weakPanel, subPanel);
 
   // Recent Examination Attempts table
   const attPanel = el('section', 'eh-panel');
