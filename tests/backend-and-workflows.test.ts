@@ -546,3 +546,37 @@ describe('Structured syllabus coverage workflow', () => {
     }
   });
 });
+
+it('continues coverage work without an open popup, reuses active checks and saves results without frontend polling', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'eh-background-coverage-'));
+  const host = createMockBackendHost(dir);
+  activate(host.ctx);
+  const call = async <T>(operation: string, input: unknown = {}): Promise<T> => await host.handlers.get(operation)!(input) as T;
+  try {
+    const snap = await call<AppSnapshot>('load-example-fixtures');
+    const subjectId = snap.subjects[0]!.id;
+    const [first, reopened] = await Promise.all([
+      call<{ taskId: string }>('start-syllabus-coverage', { subjectId }),
+      call<{ taskId: string }>('start-syllabus-coverage', { subjectId }),
+    ]);
+    assert.equal(first.taskId, reopened.taskId);
+    assert.equal(host.tasks.size, 1);
+    assert.deepEqual(await call('get-active-syllabus-coverage', { subjectId }), first);
+    assert.deepEqual(await call('start-syllabus-coverage', { subjectId }), first);
+    assert.equal(await call('get-active-syllabus-coverage', { subjectId: null }), null);
+
+    // No get-syllabus-coverage calls: the backend must persist completion itself.
+    const input = host.tasks.get(first.taskId)!.input as { elements: { id: string }[] };
+    await host.completeTask(first.taskId, { items: input.elements.map(element => ({
+      elementId: element.id, status: 'missing', reason: 'No supporting knowledge evidence.', conceptIds: [],
+    })) });
+    const disk = JSON.parse(fs.readFileSync(path.join(dir, 'syllabus-coverage.json'), 'utf8'));
+    assert.equal(disk[subjectId].report.items.length, input.elements.length);
+    assert.ok(host.emitted.includes('syllabus-coverage-completed'));
+    assert.equal(await call('get-active-syllabus-coverage', { subjectId }), null);
+    assert.deepEqual(await call('get-saved-syllabus-coverage', { subjectId }), disk[subjectId].report);
+  } finally {
+    await host.deactivate();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

@@ -337,6 +337,7 @@ it('renders saved syllabus gaps as individual teaching actions and retains the r
   const originalFetch = globalThis.fetch;
   const ui = {
     ctx: { call: async (operation: string) => {
+      if (operation === 'get-active-syllabus-coverage') return null;
       assert.equal(operation, 'get-saved-syllabus-coverage');
       return report;
     }, app: { openSession: () => assert.fail('Must not navigate when creation fails') } },
@@ -395,7 +396,7 @@ it('renders accessible coverage bars, keeps unchecked coverage distinct, and ref
 
   let calls = 0;
   const abort = new AbortController();
-  const ui = { ctx: { call: async (operation: string) => {
+  const ui = { ctx: { onNotification: () => () => {}, call: async (operation: string) => {
     assert.equal(operation, 'get-syllabus-progress');
     calls++;
     return { overall: { ...summary, covered: calls === 1 ? 1 : 2 }, subjects: {} };
@@ -411,4 +412,47 @@ it('renders accessible coverage bars, keeps unchecked coverage distinct, and ref
   abort.abort();
   refreshSyllabusProgress();
   assert.equal(calls, 2);
+});
+
+it('closing coverage dialogs only stops observation, including while starting, and reopening reconnects', async () => {
+  installFakeDom();
+  const { openSyllabusCoverage } = await import('../src/frontend/syllabus-coverage.ts');
+  const calls: string[] = [];
+  const dialogs: { controller: AbortController; body: FakeElement }[] = [];
+  let active = false;
+  let resolveStart!: (value: { taskId: string }) => void;
+  const ui = {
+    ctx: { call: async (operation: string) => {
+      calls.push(operation);
+      if (operation === 'get-active-syllabus-coverage') return active ? { taskId: 'coverage_task' } : null;
+      if (operation === 'get-saved-syllabus-coverage') return null;
+      if (operation === 'start-syllabus-coverage') return await new Promise(resolve => { resolveStart = resolve; });
+      if (operation === 'get-syllabus-coverage') return { status: 'running', report: null };
+      throw new Error(`Unexpected operation: ${operation}`);
+    } },
+    openModal: (_title: string, _signal: AbortSignal, build: any) => {
+      const controller = new AbortController();
+      const body = new FakeElement('div');
+      dialogs.push({ controller, body });
+      build({ body, footer: new FakeElement('div'), signal: controller.signal, setError() {} });
+    },
+    button: () => ({ update() {}, dispose() {} }),
+  } as unknown as import('../src/frontend/dom.ts').UiHelpers;
+  const tick = () => new Promise(resolve => setTimeout(resolve, 0));
+  openSyllabusCoverage(ui, new AbortController().signal);
+  await tick();
+  assert.match(dialogs[0]!.body.textContent, /continue in the background/);
+  dialogs[0]!.controller.abort();
+  active = true;
+  resolveStart({ taskId: 'coverage_task' });
+  await tick();
+  assert.ok(!calls.includes('cancel-syllabus-coverage'));
+
+  openSyllabusCoverage(ui, new AbortController().signal);
+  await tick();
+  assert.equal(calls.filter(operation => operation === 'start-syllabus-coverage').length, 1);
+  assert.equal(calls.filter(operation => operation === 'get-syllabus-coverage').length, 1);
+  dialogs[1]!.controller.abort();
+  await tick();
+  assert.ok(!calls.includes('cancel-syllabus-coverage'));
 });

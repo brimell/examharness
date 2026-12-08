@@ -428,7 +428,10 @@ export function activate(ctx: FrontendContext): () => void {
     location: 'graph',
   });
 
-  const stopNotif = ctx.onNotification(() => { void refresh(); });
+  const stopNotif = ctx.onNotification(event => {
+    // Coverage bars consume this event directly, preserving an open report dialog.
+    if (event.topic !== 'syllabus-coverage-completed') void refresh();
+  });
   const stopResync = ctx.onResync(() => { void refresh(); });
 
   const cleanup = () => {

@@ -72,41 +72,34 @@ function renderReport(body: HTMLElement, report: SyllabusCoverageReport, ui: UiH
 export function openSyllabusCoverage(ui: UiHelpers, parentSignal: AbortSignal, subject?: Subject): void {
   ui.openModal(subject ? `Syllabus gaps — ${subject.name}` : 'Syllabus gaps — all subjects', parentSignal, ({ body, footer, signal, setError }) => {
     let taskId: string | null = null;
-    let complete = false;
     let running = false;
-    signal.addEventListener('abort', () => {
-      if (taskId && !complete) void ui.ctx.call('cancel-syllabus-coverage', { taskId }).catch(() => {});
-    }, { once: true });
     const run = async (useSaved = false) => {
       if (running) return;
       running = true;
-      complete = false;
       setError(null);
       clear(body);
       const status = el('p', 'eh-muted', 'Checking syllabus topics and learning objectives against your knowledge evidence…');
       status.setAttribute('role', 'status');
       body.append(status);
+      body.append(el('p', 'eh-muted', 'You can close this window. The check will continue in the background; reopen it to view progress or results.'));
       try {
-        if (useSaved) {
+        const active = await ui.ctx.call<{ taskId: string } | null>('get-active-syllabus-coverage', { subjectId: subject?.id ?? null });
+        if (signal.aborted) return;
+        if (useSaved && !active) {
           const saved = await ui.ctx.call<SyllabusCoverageReport | null>('get-saved-syllabus-coverage', { subjectId: subject?.id ?? null });
           if (signal.aborted) return;
           if (saved) {
-            complete = true;
             renderReport(body, saved, ui, signal);
             return;
           }
         }
-        const started = await ui.ctx.call<{ taskId: string }>('start-syllabus-coverage', { subjectId: subject?.id ?? null });
+        const started = active ?? await ui.ctx.call<{ taskId: string }>('start-syllabus-coverage', { subjectId: subject?.id ?? null });
         taskId = started.taskId;
-        if (signal.aborted) {
-          await ui.ctx.call('cancel-syllabus-coverage', { taskId });
-          return;
-        }
+        if (signal.aborted) return;
         while (!signal.aborted) {
           const result = await ui.ctx.call<{ status: string; error?: string; report: SyllabusCoverageReport | null }>('get-syllabus-coverage', { taskId });
           if (signal.aborted) return;
           if (result.status === 'succeeded' && result.report) {
-            complete = true;
             refreshSyllabusProgress();
             renderReport(body, result.report, ui, signal);
             return;

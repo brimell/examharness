@@ -16,7 +16,10 @@ export function syllabusProgressSource(ui: UiHelpers, signal: AbortSignal) {
     );
   };
   progressEvents.addEventListener('updated', load);
-  signal.addEventListener('abort', () => { progressEvents.removeEventListener('updated', load); listeners.clear(); }, { once: true });
+  const stopNotifications = ui.ctx.onNotification(event => {
+    if (event.topic === 'syllabus-coverage-completed') load();
+  });
+  signal.addEventListener('abort', () => { stopNotifications(); progressEvents.removeEventListener('updated', load); listeners.clear(); }, { once: true });
   load();
   return { watch(listener: (data: SyllabusProgressData | null) => void) { listeners.add(listener); } };
 }

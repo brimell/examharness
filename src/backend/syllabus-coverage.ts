@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { BackendContext } from './host.ts';
+import type { BackendContext, TaskSnapshot } from './host.ts';
 import type { Store } from './store.ts';
 import { atomicWrite } from './store.ts';
 import type { ExamHarnessService } from './service.ts';
@@ -13,6 +13,8 @@ interface CoverageInput { elements: SyllabusElement[]; conceptIds: string[]; lim
 export function registerSyllabusCoverage(ctx: BackendContext, store: Store, service: ExamHarnessService): void {
   const ownedTasks = new Set<string>();
   const savedTasks = new Set<string>();
+  const reports = new Map<string, ReturnType<typeof coverageReport>>();
+  const subscriptions: (() => void)[] = [];
   const reportFile = path.join(ctx.dataDirectory, 'syllabus-coverage.json');
   const fingerprint = (scope: string) => createHash('sha256').update(JSON.stringify({
     subjects: store.get().subjects.filter(s => scope === 'all' || s.id === scope),
@@ -23,12 +25,45 @@ export function registerSyllabusCoverage(ctx: BackendContext, store: Store, serv
     try { return JSON.parse(fs.readFileSync(reportFile, 'utf8')); }
     catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') return {}; throw error; }
   };
+  const saveCompleted = (task: TaskSnapshot) => {
+    if (task.status !== 'succeeded') return null;
+    const input = task.input as CoverageInput;
+    const report = reports.get(task.id) ?? coverageReport(task.result, input.elements, new Set(input.conceptIds), input.limitations, Date.now());
+    reports.set(task.id, report);
+    if (!savedTasks.has(task.id)) {
+      const saved = readSaved();
+      // A check whose source has changed must not replace a current report.
+      if (input.fingerprint === fingerprint(input.scope)) {
+        saved[input.scope] = { fingerprint: input.fingerprint, report };
+        atomicWrite(reportFile, JSON.stringify(saved));
+      }
+      savedTasks.add(task.id);
+      ctx.events.emit('syllabus-coverage-completed', { taskId: task.id });
+    }
+    return report;
+  };
+  const flushCompleted = () => {
+    for (const id of ownedTasks) if (!savedTasks.has(id)) saveCompleted(ctx.workers.get(id));
+  };
+  const activeTask = (scope: string, sourceFingerprint: string) => {
+    return [...ownedTasks].reverse().map(id => ctx.workers.get(id)).find(task => {
+      const input = task.input as CoverageInput;
+      return input.scope === scope && input.fingerprint === sourceFingerprint && ['queued', 'running'].includes(task.status);
+    });
+  };
+  ctx.cleanup(ctx.handle('get-active-syllabus-coverage', (raw: unknown) => {
+    const scope = (raw as { subjectId?: string } | null)?.subjectId || 'all';
+    const task = activeTask(scope, fingerprint(scope));
+    return task ? { taskId: task.id } : null;
+  }));
   ctx.cleanup(ctx.handle('get-saved-syllabus-coverage', (raw: unknown) => {
+    flushCompleted();
     const scope = (raw as { subjectId?: string } | null)?.subjectId || 'all';
     const saved = readSaved()[scope];
     return saved?.fingerprint === fingerprint(scope) ? saved.report : null;
   }));
   ctx.cleanup(ctx.handle('get-syllabus-progress', (): SyllabusProgressData => {
+    flushCompleted();
     const saved = readSaved();
     const all = saved.all?.fingerprint === fingerprint('all') ? saved.all.report : null;
     const subjects: SyllabusProgressData['subjects'] = {};
@@ -60,6 +95,8 @@ export function registerSyllabusCoverage(ctx: BackendContext, store: Store, serv
     const graph = service.safeGraph();
     const scope = subjectId || 'all';
     const sourceFingerprint = fingerprint(scope);
+    const existing = activeTask(scope, sourceFingerprint);
+    if (existing) return { taskId: existing.id };
     const limitations = subjects.filter(s => !s.topics.length).map(s => `${s.name}: no syllabus topics defined.`);
     // Bound graph input explicitly so a limited view never masquerades as complete evidence.
     const concepts = [];
@@ -83,26 +120,27 @@ export function registerSyllabusCoverage(ctx: BackendContext, store: Store, serv
     }
     const model = await service.resolveModel();
     if (ctx.signal.aborted) throw new Error('ExamHarness is disabled.');
+    // Another popup may have started this same check while the model resolved.
+    const concurrent = activeTask(scope, sourceFingerprint);
+    if (concurrent) return { taskId: concurrent.id };
     const input: CoverageInput = { elements, conceptIds: concepts.map(c => c.id), limitations: [...new Set(limitations)], scope, fingerprint: sourceFingerprint };
     const task = ctx.workers.start(WORKER_SYLLABUS_COVERAGE, {
       requestId: randomUUID(), input, model: model.spec, purpose: 'user', maxTurns: 1,
       prompt: JSON.stringify({ elements, concepts, documents, limitations: input.limitations }),
     });
     ownedTasks.add(task.id);
+    subscriptions.push(ctx.workers.subscribe(task.id, snapshot => {
+      if (ctx.signal.aborted) return;
+      try { saveCompleted(snapshot); }
+      catch { /* Read operations retry and surface validation or storage failures. */ }
+    }));
     return { taskId: task.id };
   }));
   ctx.cleanup(ctx.handle('get-syllabus-coverage', (raw: unknown) => {
     const taskId = (raw as { taskId?: string } | null)?.taskId ?? '';
     if (!ownedTasks.has(taskId)) throw new Error('Coverage analysis not found.');
     const task = ctx.workers.get(taskId);
-    const input = task.input as CoverageInput;
-    const report = task.status === 'succeeded' ? coverageReport(task.result, input.elements, new Set(input.conceptIds), input.limitations, Date.now()) : null;
-    if (report && !savedTasks.has(taskId)) {
-      const saved = readSaved();
-      saved[input.scope] = { fingerprint: input.fingerprint, report };
-      atomicWrite(reportFile, JSON.stringify(saved));
-      savedTasks.add(taskId);
-    }
+    const report = saveCompleted(task);
     return {
       status: task.status, error: task.error?.message,
       report,
@@ -113,6 +151,7 @@ export function registerSyllabusCoverage(ctx: BackendContext, store: Store, serv
     if (ownedTasks.has(taskId)) ctx.workers.cancel(taskId);
   }));
   ctx.cleanup(() => {
+    for (const unsubscribe of subscriptions) unsubscribe();
     for (const id of ownedTasks) {
       if (['queued', 'running'].includes(ctx.workers.get(id).status)) ctx.workers.cancel(id);
     }
