@@ -1,3 +1,4 @@
+import { mountGraphConnections } from './graph-connections.ts';
 import type { SettingsRow } from '../backend/host.ts';
 import type { AppSnapshot } from '../core/dto.ts';
 import type { PluginSettings } from '../core/types.ts';
@@ -176,6 +177,14 @@ export function renderSettingsView(container: HTMLElement, snap: AppSnapshot, ui
   );
   settingsPanel.append(rowsHost);
   container.append(settingsPanel);
+
+  const graphPanel = el('section', 'eh-panel eh-stack-sm');
+  graphPanel.append(
+    el('h3', 'eh-h3', 'Whole-graph connections'),
+    el('p', 'eh-muted', 'Review all concepts in the knowledge graph, across every subject and source, for reasoning connections and learning prerequisites.'),
+  );
+  mountGraphConnections(graphPanel, ui, signal);
+  container.append(graphPanel);
 
   // Data Export, Import & Example Fixtures panel
   const dataPanel = el('section', 'eh-panel eh-stack-sm');
