@@ -1,20 +1,17 @@
 import type { Subject, SyllabusTopic } from '../core/types.ts';
 
 /** Use the host's extractor/auditor/merger rather than writing graph ledgers. */
-export async function importKnownTopics(subject: Subject, topics: SyllabusTopic[], signal: AbortSignal): Promise<void> {
+export async function importKnownTopics(subject: Subject, topics: SyllabusTopic[], signal: AbortSignal, prepare: (topic: SyllabusTopic) => Promise<{ markdown: string }>): Promise<void> {
   const added = topics.filter(topic => topic.alreadyKnown);
   if (!added.length) return;
   const form = new FormData();
   for (const topic of added) {
-    const text = [
-      `# ${subject.name}: ${topic.name}`,
-      'Source: the learner marked this syllabus topic as already known in ExamHarness. This is self-reported knowledge, not an assessment result.',
-      topic.description,
-      ...topic.learningObjectives.map(objective => `- ${objective}`),
-    ].filter(Boolean).join('\n\n');
-    // Stable, safe source identities let the host reuse provenance on retries.
-    const identity = (value: string) => encodeURIComponent(value).replaceAll('%', '_');
-    const filename = `examharness-known-${identity(subject.id)}-${identity(topic.id)}.md`;
+    const prepared = await prepare(topic);
+    if (!prepared.markdown?.trim()) throw new Error(`No concepts were prepared for ${topic.name}.`);
+    const text = `# ${subject.name}: ${topic.name}\n\n${prepared.markdown}`;
+    // The native graph uses the filename as its visible source/cluster label.
+    const readable = (value: string) => value.replace(/[\\/:*?"<>|\x00-\x1f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 90) || 'Syllabus';
+    const filename = `${readable(subject.name)} — ${readable(topic.name)}.md`;
     form.append('files', new File([text], filename, { type: 'text/markdown' }));
   }
   const response = await fetch('/api/graph/import', { method: 'POST', body: form, signal });

@@ -1,3 +1,4 @@
+import { registerKnownConcepts, WORKER_KNOWN_CONCEPTS } from './known-topics.ts';
 import type { BackendContext } from './host.ts';
 import { openStore } from './store.ts';
 import { WORKER_GENERATE_EXAM, WORKER_EXTRACT_PAPER, WORKER_MARK_ANSWER, WORKER_CHAT_BUILDER, createExamHarnessService } from './service.ts';
@@ -10,6 +11,7 @@ export function activate(ctx: BackendContext): () => void {
   service.reconcile();
   registerAgentIntegration(ctx, service);
   registerSyllabusCoverage(ctx, store, service);
+  registerKnownConcepts(ctx, store, service);
 
   const handle = (name: string, fn: (input: unknown) => unknown) => {
     ctx.cleanup(ctx.handle(name, (input = {}) => {
@@ -19,7 +21,7 @@ export function activate(ctx: BackendContext): () => void {
   };
 
   handle('get-worker-activity', () => {
-    const definitions = new Set([WORKER_GENERATE_EXAM, WORKER_EXTRACT_PAPER, WORKER_MARK_ANSWER, WORKER_CHAT_BUILDER, WORKER_SYLLABUS_COVERAGE]);
+    const definitions = new Set([WORKER_GENERATE_EXAM, WORKER_EXTRACT_PAPER, WORKER_MARK_ANSWER, WORKER_CHAT_BUILDER, WORKER_SYLLABUS_COVERAGE, WORKER_KNOWN_CONCEPTS]);
     return ctx.workers.list().filter(task => definitions.has(task.definitionId)).map(task => ({
       id: task.id, definitionId: task.definitionId, status: task.status, turns: task.turns,
       activity: task.activity, error: task.error?.message,

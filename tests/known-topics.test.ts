@@ -1,7 +1,10 @@
 import { it } from 'node:test';
 import assert from 'node:assert/strict';
 import { createExampleFixtures } from '../src/core/fixtures.ts';
+import type { SyllabusTopic } from '../src/core/types.ts';
 import { importKnownTopics } from '../src/frontend/known-topics.ts';
+
+const prepare = async (topic: SyllabusTopic) => ({ markdown: `## Expanded concept\n\nA substantive fact for ${topic.name}.` });
 
 it('imports all selected known topics together with stable sources and preserves source content', async () => {
   const subject = createExampleFixtures(1).subject;
@@ -18,15 +21,17 @@ it('imports all selected known topics together with stable sources and preserves
     filenames.push(files.map(file => file.name));
     const text = await files[0]!.text();
     assert.ok(text.includes(topics[0]!.name));
-    assert.ok(text.includes('self-reported knowledge'));
-    for (const objective of topics[0]!.learningObjectives) assert.ok(text.includes(objective));
+    assert.ok(text.includes('A substantive fact'));
+    assert.ok(files[0]!.name.includes(subject.name));
+    assert.ok(files[0]!.name.includes(topics[0]!.name));
+    assert.ok(!files[0]!.name.includes(subject.id));
     return Response.json({ results: files.map(() => ({ ok: true })) });
   };
   try {
-    await importKnownTopics(subject, topics, new AbortController().signal);
-    await importKnownTopics(subject, topics, new AbortController().signal);
+    await importKnownTopics(subject, topics, new AbortController().signal, prepare);
+    await importKnownTopics(subject, topics, new AbortController().signal, prepare);
     assert.deepEqual(filenames[0], filenames[1]);
-    await importKnownTopics(subject, subject.topics.map(topic => ({ ...topic, alreadyKnown: false })), new AbortController().signal);
+    await importKnownTopics(subject, subject.topics.map(topic => ({ ...topic, alreadyKnown: false })), new AbortController().signal, prepare);
     assert.equal(filenames.length, 2);
   } finally { globalThis.fetch = original; }
 });
@@ -44,7 +49,43 @@ it('rejects transport failures, incomplete results and per-file import failures'
       Response.json({ results: topics.map(() => ({ ok: false, error: 'Models not configured' })) }),
     ]) {
       globalThis.fetch = async () => response;
-      await assert.rejects(importKnownTopics(subject, topics, new AbortController().signal), /knowledge graph|incomplete result/);
+      await assert.rejects(importKnownTopics(subject, topics, new AbortController().signal, prepare), /knowledge graph|incomplete result/);
     }
   } finally { globalThis.fetch = original; }
+});
+
+it('expands saved selected topic objectives and course materials before native extraction', async () => {
+  const { registerKnownConcepts } = await import('../src/backend/known-topics.ts');
+  const subject = createExampleFixtures(1).subject;
+  subject.topics[0]!.alreadyKnown = true;
+  const handlers = new Map<string, (input: unknown) => unknown>();
+  let prompt = '';
+  const ctx = {
+    signal: new AbortController().signal,
+    cleanup() {},
+    handle(name: string, handler: (input: unknown) => unknown) { handlers.set(name, handler); return () => {}; },
+    workers: {
+      register() { return () => {}; },
+      start(_id: string, options: { prompt: string }) { prompt = options.prompt; return { id: 'task' }; },
+      async wait() {},
+      get() { return { status: 'succeeded', result: { concepts: [
+        { name: 'Definition', statement: 'A precise definition.' },
+        { name: 'Mechanism', statement: 'A distinct mechanism.' },
+      ] } }; },
+    },
+  };
+  const store = {
+    get: () => ({ subjects: [subject], documents: [{ id: 'doc', subjectId: subject.id, name: 'Lecture' }] }),
+    readDocument: () => 'Relevant course facts.',
+  };
+  registerKnownConcepts(ctx as unknown as import('../src/backend/host.ts').BackendContext,
+    store as unknown as import('../src/backend/store.ts').Store,
+    { resolveModel: async () => ({ spec: { provider: 'test', id: 'model' } }) } as unknown as import('../src/backend/service.ts').ExamHarnessService);
+  const result = await handlers.get('prepare-known-topic')!({ subjectId: subject.id, topicId: subject.topics[0]!.id }) as { markdown: string };
+  assert.ok(result.markdown.includes('A precise definition.'));
+  assert.ok(result.markdown.includes('A distinct mechanism.'));
+  assert.ok(prompt.includes('Relevant course facts.'));
+  for (const objective of subject.topics[0]!.learningObjectives) assert.ok(prompt.includes(objective));
+  subject.topics[0]!.alreadyKnown = false;
+  await assert.rejects(async () => handlers.get('prepare-known-topic')!({ subjectId: subject.id, topicId: subject.topics[0]!.id }), /already-known/);
 });
