@@ -312,7 +312,6 @@ export function activate(ctx: FrontendContext): () => void {
         if (mountScope.signal.aborted) return;
         updateTabsChrome(snapshot);
         if (!snapshot) return;
-        root.classList.toggle('eh-page-chat', route.tab === 'chatbot');
 
         const key = route.tab === 'chatbot'
           ? 'chatbot'
@@ -331,6 +330,7 @@ export function activate(ctx: FrontendContext): () => void {
         renderedTabKey = key;
         activeTabSync = null;
         tabScope?.abort();
+        root.classList.toggle('eh-page-chat', route.tab === 'chatbot');
         tabScope = lifetime(mountScope.signal);
         clear(main);
 

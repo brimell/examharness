@@ -39,6 +39,9 @@ class FakeElement extends EventTarget {
   parentNode: FakeElement | null = null;
   attributes = new Map<string, string>();
   style: Record<string, string> = {};
+  scrollTop = 0;
+  scrollHeight = 1000;
+  clientHeight = 300;
   hidden = false;
   disabled = false;
   checked = false;
@@ -296,6 +299,18 @@ describe('Frontend lifecycle, 8-tab navigation and full-stack integration', () =
         tab.click();
         await new Promise(r => setTimeout(r, 10));
         assert.ok((viewHost as unknown as FakeElement).textContent.length > 40);
+      }
+
+      // Returning to the chatbot restores an earlier reading position, including zero.
+      await handlers.get('send-chat-message')!({ text: 'Create a subject about binary arithmetic.' });
+      await new Promise(r => setTimeout(r, 30));
+      for (const position of [175, 0]) {
+        tabs[3]!.click();
+        const thread = host.querySelectorAll('.eh-chat-thread')[0]!;
+        thread.scrollTop = position;
+        tabs[0]!.click();
+        tabs[3]!.click();
+        assert.equal(host.querySelectorAll('.eh-chat-thread')[0]!.scrollTop, position);
       }
 
       // Also exercise dedicated Settings page mount

@@ -30,6 +30,7 @@ interface QueuedAttachment {
 export interface ChatbotDraft {
   text: string;
   attachments: QueuedAttachment[];
+  scrollTop?: number;
 }
 
 function threadSignature(snap: AppSnapshot): string {
@@ -63,6 +64,10 @@ export function renderChatbot(
   threadPanel.setAttribute('aria-live', 'polite');
   threadPanel.setAttribute('aria-label', 'Conversation');
   container.append(threadPanel);
+  // The draft survives tab navigation; capture before the thread is removed.
+  signal.addEventListener('abort', () => {
+    draft.scrollTop = threadPanel.scrollTop;
+  }, { once: true });
 
   const composerPanel = el('section', 'eh-chat-composer eh-stack-sm');
   const inputArea = el('textarea', 'eh-chat-textarea');
@@ -245,6 +250,11 @@ export function renderChatbot(
   function renderThread() {
     const sig = threadSignature(snap);
     if (sig === lastRenderedSig) return;
+    const firstRender = lastRenderedSig === '';
+    const previousTop = firstRender ? draft.scrollTop : threadPanel.scrollTop;
+    const followLatest = firstRender
+      ? previousTop === undefined
+      : threadPanel.scrollHeight - threadPanel.clientHeight - threadPanel.scrollTop <= 24;
     lastRenderedSig = sig;
 
     threadScope.abort();
@@ -263,7 +273,7 @@ export function renderChatbot(
       list.append(renderMessageBubble(msg, ts));
     }
     threadPanel.append(list);
-    threadPanel.scrollTop = threadPanel.scrollHeight;
+    threadPanel.scrollTop = followLatest ? threadPanel.scrollHeight : previousTop ?? 0;
   }
 
   function renderMessageBubble(msg: ChatMessageView, ts: AbortSignal): HTMLElement {
