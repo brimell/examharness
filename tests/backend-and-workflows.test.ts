@@ -539,9 +539,9 @@ describe('Structured syllabus coverage workflow', () => {
       await assert.rejects(call('start-syllabus-coverage', { subjectId: 'nonexistent' }), /No subjects/);
       await assert.rejects(call('get-syllabus-coverage', { taskId: 'some-other-task' }), /not found/);
       await call('save-subject', { ...original, name: 'Updated syllabus' });
-      assert.equal(await call('get-saved-syllabus-coverage', { subjectId: original.id }), null);
+      assert.ok(await call('get-saved-syllabus-coverage', { subjectId: original.id }));
       const changedProgress = await call<import('../src/core/syllabus-coverage.ts').SyllabusProgressData>('get-syllabus-progress');
-      assert.equal(changedProgress.subjects[original.id]!.checkedAt, null);
+      assert.equal(changedProgress.subjects[original.id]!.covered, changedProgress.subjects[original.id]!.total);
     } finally {
       await host.deactivate();
       fs.rmSync(dir, { recursive: true, force: true });
@@ -572,11 +572,33 @@ it('continues coverage work without an open popup, reuses active checks and save
     await host.completeTask(first.taskId, { items: input.elements.map(element => ({
       elementId: element.id, status: 'missing', reason: 'No supporting knowledge evidence.', conceptIds: [],
     })) });
-    const disk = JSON.parse(fs.readFileSync(path.join(dir, 'syllabus-coverage.json'), 'utf8'));
-    assert.equal(disk[subjectId].report.items.length, input.elements.length);
+    const disk = JSON.parse(fs.readFileSync(path.join(dir, 'examharness.json'), 'utf8')).syllabusCoverage;
+    assert.equal(disk[subjectId].items.length, input.elements.length);
     assert.ok(host.emitted.includes('syllabus-coverage-completed'));
     assert.equal(await call('get-active-syllabus-coverage', { subjectId }), null);
-    assert.deepEqual(await call('get-saved-syllabus-coverage', { subjectId }), disk[subjectId].report);
+    assert.deepEqual(await call('get-saved-syllabus-coverage', { subjectId }), disk[subjectId]);
+    const { openStore } = await import('../src/backend/store.ts');
+    const { buildExport, parseExport, mergeExport, emptyState } = await import('../src/core/state.ts');
+    const stored = openStore(dir).get();
+    assert.deepEqual(stored.syllabusCoverage[subjectId], disk[subjectId]);
+    const bundle = parseExport(buildExport(stored, 'test', () => null, [subjectId]));
+    const restored = emptyState();
+    const imported = mergeExport(restored, bundle, () => {});
+    assert.equal(imported.added.syllabusCoverage, 1);
+    assert.deepEqual(restored.syllabusCoverage[subjectId], disk[subjectId]);
+    assert.equal(mergeExport(restored, bundle, () => {}).skipped.syllabusCoverage, 1);
+    assert.deepEqual(buildExport(stored, 'test', () => null, ['another']).syllabusCoverage, {});
+    assert.throws(() => parseExport({ ...bundle, syllabusCoverage: { [subjectId]: { items: [] } } }), /coverage/);
+
+    // Existing standalone reports are migrated into the primary store on open.
+    const oldState = structuredClone(stored) as Partial<typeof stored>;
+    delete oldState.syllabusCoverage;
+    fs.writeFileSync(path.join(dir, 'examharness.json'), JSON.stringify(oldState));
+    fs.writeFileSync(path.join(dir, 'syllabus-coverage.json'), JSON.stringify({ [subjectId]: { fingerprint: 'legacy', report: disk[subjectId] } }));
+    assert.deepEqual(openStore(dir).get().syllabusCoverage[subjectId], disk[subjectId]);
+    assert.ok(fs.existsSync(path.join(dir, 'syllabus-coverage.json.bak')));
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, 'examharness.json'), 'utf8')).syllabusCoverage[subjectId], disk[subjectId]);
+
   } finally {
     await host.deactivate();
     fs.rmSync(dir, { recursive: true, force: true });

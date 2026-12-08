@@ -1,9 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
-import fs from 'node:fs';
-import path from 'node:path';
 import type { BackendContext, TaskSnapshot } from './host.ts';
 import type { Store } from './store.ts';
-import { atomicWrite } from './store.ts';
 import type { ExamHarnessService } from './service.ts';
 import { applyKnownTopics, combineSyllabusProgress, coverageReport, coverageResultSchema, summariseSyllabusCoverage, syllabusElements, type SyllabusElement, type SyllabusProgressData } from '../core/syllabus-coverage.ts';
 
@@ -15,28 +12,27 @@ export function registerSyllabusCoverage(ctx: BackendContext, store: Store, serv
   const savedTasks = new Set<string>();
   const reports = new Map<string, ReturnType<typeof coverageReport>>();
   const subscriptions: (() => void)[] = [];
-  const reportFile = path.join(ctx.dataDirectory, 'syllabus-coverage.json');
   const fingerprint = (scope: string) => createHash('sha256').update(JSON.stringify({
     subjects: store.get().subjects.filter(s => scope === 'all' || s.id === scope).map(({ updatedAt: _updatedAt, topics, ...subject }) => ({ ...subject, topics: topics.map(({ alreadyKnown: _alreadyKnown, ...topic }) => topic) })),
     documents: store.get().documents.filter(d => scope === 'all' || d.subjectId === scope),
     graph: service.safeGraph(),
   })).digest('hex');
-  const readSaved = (): Record<string, { fingerprint: string; report: ReturnType<typeof coverageReport> }> => {
-    try { return JSON.parse(fs.readFileSync(reportFile, 'utf8')); }
-    catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') return {}; throw error; }
-  };
   const saveCompleted = (task: TaskSnapshot) => {
     if (task.status !== 'succeeded') return null;
     const input = task.input as CoverageInput;
     const report = reports.get(task.id) ?? coverageReport(task.result, input.elements, new Set(input.conceptIds), input.limitations, Date.now());
     reports.set(task.id, report);
     if (!savedTasks.has(task.id)) {
-      const saved = readSaved();
-      // A check whose source has changed must not replace a current report.
-      if (input.fingerprint === fingerprint(input.scope)) {
-        saved[input.scope] = { fingerprint: input.fingerprint, report };
-        atomicWrite(reportFile, JSON.stringify(saved));
-      }
+      // Persist per subject in the same atomic state file as subjects and exams.
+      store.change(state => {
+        for (const subjectId of new Set(report.items.map(item => item.subjectId))) {
+          if (!state.subjects.some(subject => subject.id === subjectId)) continue;
+          const current = state.syllabusCoverage[subjectId];
+          if (!current || current.checkedAt <= report.checkedAt) state.syllabusCoverage[subjectId] = {
+            ...report, items: report.items.filter(item => item.subjectId === subjectId),
+          };
+        }
+      });
       savedTasks.add(task.id);
       ctx.events.emit('syllabus-coverage-completed', { taskId: task.id });
     }
@@ -59,22 +55,19 @@ export function registerSyllabusCoverage(ctx: BackendContext, store: Store, serv
   ctx.cleanup(ctx.handle('get-saved-syllabus-coverage', (raw: unknown) => {
     flushCompleted();
     const scope = (raw as { subjectId?: string } | null)?.subjectId || 'all';
-    const saved = readSaved();
-    const scoped = saved[scope];
-    const current = scoped?.fingerprint === fingerprint(scope) ? scoped.report : null;
-    const all = scope !== 'all' && saved.all?.fingerprint === fingerprint('all') ? saved.all.report : null;
-    const report = !all || (current && current.checkedAt >= all.checkedAt) ? current : { ...all, items: all.items.filter(item => item.subjectId === scope) };
+    const saved = Object.entries(store.get().syllabusCoverage).filter(([id]) => scope === 'all' || id === scope).map(([, report]) => report);
+    const report = saved.length ? {
+      checkedAt: Math.max(...saved.map(report => report.checkedAt)),
+      limitations: [...new Set(saved.flatMap(report => report.limitations))],
+      items: saved.flatMap(report => report.items),
+    } : null;
     return applyKnownTopics(report, store.get().subjects.filter(subject => scope === 'all' || subject.id === scope));
   }));
   ctx.cleanup(ctx.handle('get-syllabus-progress', (): SyllabusProgressData => {
     flushCompleted();
-    const saved = readSaved();
-    const all = saved.all?.fingerprint === fingerprint('all') ? saved.all.report : null;
     const subjects: SyllabusProgressData['subjects'] = {};
     for (const subject of store.get().subjects) {
-      const scoped = saved[subject.id];
-      const current = scoped?.fingerprint === fingerprint(subject.id) ? scoped.report : null;
-      const report = current && (!all || current.checkedAt >= all.checkedAt) ? current : all;
+      const report = store.get().syllabusCoverage[subject.id];
       subjects[subject.id] = summariseSyllabusCoverage(syllabusElements([subject]), report);
     }
     return { subjects, overall: combineSyllabusProgress(Object.values(subjects)) };

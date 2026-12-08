@@ -1,3 +1,5 @@
+import type { SyllabusCoverageReport } from './syllabus-coverage.ts';
+
 /**
  * ExamHarness domain model (data format version 1).
  *
@@ -450,4 +452,5 @@ export interface ExamHarnessState {
   evidence: AssessmentEvidence[];
   jobs: GenerationJob[];
   chatMessages: ChatMessage[];
+  syllabusCoverage: Record<string, SyllabusCoverageReport>;
 }

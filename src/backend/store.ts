@@ -51,6 +51,23 @@ export function openStore(directory: string): Store {
       atomicWrite(file, JSON.stringify(state));
     }
   }
+  // Upgrade the former standalone coverage cache without deleting its backup.
+  const legacyFile = path.join(directory, 'syllabus-coverage.json');
+  if (fs.existsSync(legacyFile)) {
+    const legacy = JSON.parse(fs.readFileSync(legacyFile, 'utf8')) as Record<string, { report: import('../core/syllabus-coverage.ts').SyllabusCoverageReport }>;
+    let imported = false;
+    for (const { report } of Object.values(legacy)) {
+      for (const subjectId of new Set(report.items.map(item => item.subjectId))) {
+        if (!state.subjects.some(subject => subject.id === subjectId) || state.syllabusCoverage[subjectId]) continue;
+        const candidates = Object.values(legacy).map(entry => entry.report).filter(value => value.items.some(item => item.subjectId === subjectId));
+        const latest = candidates.sort((a, b) => b.checkedAt - a.checkedAt)[0]!;
+        state.syllabusCoverage[subjectId] = { ...latest, items: latest.items.filter(item => item.subjectId === subjectId) };
+        imported = true;
+      }
+    }
+    if (imported) { state.revision++; atomicWrite(file, JSON.stringify(state)); }
+    fs.renameSync(legacyFile, `${legacyFile}.bak`);
+  }
   const docFile = (id: string) => { if (!UUID.test(id)) throw new Error('Invalid document ID.'); return path.join(directory, 'documents', `${id}.md`); };
   return {
     get: () => state,

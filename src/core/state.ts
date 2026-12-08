@@ -33,6 +33,7 @@ export function emptyState(): ExamHarnessState {
     evidence: [],
     jobs: [],
     chatMessages: [],
+    syllabusCoverage: {},
   };
 }
 
@@ -79,6 +80,7 @@ export function migrateState(input: unknown): { state: ExamHarnessState; migrate
     revision: Number.isSafeInteger(state.revision) ? state.revision : 0,
     settings: { ...defaultSettings(), ...(state.settings as object ?? {}) },
     chatMessages: Array.isArray(state.chatMessages) ? state.chatMessages : [],
+    syllabusCoverage: state.syllabusCoverage ?? {},
   };
   return { state: state as unknown as ExamHarnessState, migrated };
 }
@@ -99,6 +101,7 @@ export interface ExportBundle {
   exams: Exam[];
   attempts: ExamAttempt[];
   evidence: AssessmentEvidence[];
+  syllabusCoverage?: ExamHarnessState['syllabusCoverage'];
 }
 
 export function buildExport(state: ExamHarnessState, pluginVersion: string, readDocument: (id: string) => string | null, subjectIds?: string[]): ExportBundle {
@@ -108,6 +111,7 @@ export function buildExport(state: ExamHarnessState, pluginVersion: string, read
     plugin: { id: 'examharness', version: pluginVersion },
     subjects: subjectIds ? state.subjects.filter(s => subjectIds.includes(s.id)) : state.subjects,
     documents: pick(state.documents).map(d => { const markdown = readDocument(d.id); return markdown === null ? { ...d } : { ...d, markdown }; }),
+    syllabusCoverage: Object.fromEntries(Object.entries(state.syllabusCoverage).filter(([id]) => !subjectIds || subjectIds.includes(id))),
     exams: pick(state.exams), attempts: pick(state.attempts).filter(a => a.status !== 'in-progress'), evidence: pick(state.evidence),
   };
 }
@@ -125,6 +129,16 @@ export function parseExport(input: unknown): ExportBundle {
   if (!ids(b.subjects as unknown[]) || !ids(b.exams as unknown[]) || !ids(b.attempts as unknown[]) || !ids(b.documents as unknown[]) || !ids(b.evidence as unknown[])) throw new UnsupportedDataError('The export contains records without identifiers.');
   for (const exam of b.exams as Raw[]) if (!Array.isArray(exam.versions) || !exam.versions.length) throw new UnsupportedDataError('An exported examination has no versions.');
   for (const attempt of b.attempts as Raw[]) if (!attempt.exam || typeof attempt.exam !== 'object') throw new UnsupportedDataError('An exported attempt has no frozen examination.');
+  if (b.syllabusCoverage !== undefined) {
+    if (!b.syllabusCoverage || typeof b.syllabusCoverage !== 'object' || Array.isArray(b.syllabusCoverage)) throw new UnsupportedDataError('Invalid syllabus coverage records.');
+    for (const [subjectId, raw] of Object.entries(b.syllabusCoverage)) {
+      const report = raw as Raw | null;
+      if (!report || typeof report.checkedAt !== 'number' || !Array.isArray(report.limitations) || !report.limitations.every(x => typeof x === 'string') || !Array.isArray(report.items)) throw new UnsupportedDataError('Invalid syllabus coverage report.');
+      for (const item of report.items as Raw[]) {
+        if (!item || item.subjectId !== subjectId || typeof item.id !== 'string' || typeof item.topicName !== 'string' || typeof item.subjectName !== 'string' || typeof item.description !== 'string' || (item.objective !== null && typeof item.objective !== 'string') || !['covered', 'partial', 'missing', 'unknown'].includes(item.status as string) || typeof item.reason !== 'string' || typeof item.teachingPrompt !== 'string' || !Array.isArray(item.conceptIds) || !item.conceptIds.every(x => typeof x === 'string')) throw new UnsupportedDataError('Invalid syllabus coverage element.');
+      }
+    }
+  }
   return input as ExportBundle;
 }
 
@@ -145,5 +159,11 @@ export function mergeExport(state: ExamHarnessState, bundle: ExportBundle, write
   merge('exams', bundle.exams);
   merge('attempts', bundle.attempts);
   merge('evidence', bundle.evidence);
+  for (const [subjectId, coverage] of Object.entries(bundle.syllabusCoverage ?? {})) {
+    if (!state.subjects.some(subject => subject.id === subjectId)) continue;
+    const key = state.syllabusCoverage[subjectId] ? 'skipped' : 'added';
+    report[key].syllabusCoverage = (report[key].syllabusCoverage ?? 0) + 1;
+    if (key === 'added') state.syllabusCoverage[subjectId] = structuredClone(coverage);
+  }
   return report;
 }

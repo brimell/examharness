@@ -1216,6 +1216,7 @@ export function createExamHarnessService(ctx: BackendContext, store: Store, cloc
     change(s => {
       requireSubject(s, id);
       s.subjects = s.subjects.filter(sub => sub.id !== id);
+      delete s.syllabusCoverage[id];
       s.documents = s.documents.filter(d => d.subjectId !== id);
       s.exams = s.exams.filter(e => e.subjectId !== id);
       s.attempts = s.attempts.filter(a => a.subjectId !== id);
