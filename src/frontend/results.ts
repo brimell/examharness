@@ -154,7 +154,7 @@ function renderQuestionReviewCard(
       const pPrompt = el('div', 'eh-mt-xs');
       ui.markdown(pPrompt, part.prompt, signal);
       pBox.append(pPrompt);
-      const comp = el('div', 'eh-grid-2 eh-mt-xs');
+      const comp = el('div', 'eh-stack eh-mt-xs');
       const sCol = el('div', 'eh-answer-compare');
       sCol.append(el('div', 'eh-label', 'Submitted answer'), el('pre', 'eh-pre', formatSubmittedAnswer(part, ansMap[part.id])));
       const eCol = el('div', 'eh-answer-compare');
@@ -166,8 +166,8 @@ function renderQuestionReviewCard(
     });
     card.append(partsStack);
   } else {
-    // Side-by-side Submitted vs Correct/Exemplar
-    const compare = el('div', 'eh-grid-2');
+    // Stack submitted and exemplar answers for readable comparisons.
+    const compare = el('div', 'eh-stack');
     const subBox = el('div', 'eh-answer-compare');
     subBox.append(el('div', 'eh-label', 'Your submitted answer'));
     if (question.type === 'programming') {
@@ -484,7 +484,7 @@ export function renderResults(container: HTMLElement, snap: AppSnapshot, ui: UiH
   ]))];
   const subAn = subject ? snap.analytics[subject.id] : undefined;
   if (attemptMisconceptions.length || subAn?.priorities.length) {
-    const insightPanel = el('section', 'eh-panel eh-grid-2');
+    const insightPanel = el('section', 'eh-panel eh-stack');
     const misCol = el('div');
     misCol.append(el('h3', 'eh-h3', 'Identified Misconceptions'));
     if (!attemptMisconceptions.length) {
