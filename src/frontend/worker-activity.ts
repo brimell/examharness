@@ -9,6 +9,7 @@ const labels: Record<string, string> = {
   'examharness-chat-builder-v1': 'Chatbot',
   'examharness-syllabus-coverage-v1': 'Syllabus coverage',
   'examharness-known-concepts-v1': 'Concept preparation',
+  'examharness-graph-overview-v1': 'Graph overview',
   'examharness-graph-connections-v1': 'Graph connections',
 };
 

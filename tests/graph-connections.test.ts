@@ -35,7 +35,7 @@ it('preserves joint premises, deduplicates their order, and separates learning p
   assert.equal(connectionNotes([{ ...implication(['c'], 'd'), kind: 'prerequisite' }], graph), '');
 });
 
-it('compares every block pair across the graph and shares concurrent review requests', async () => {
+it('groups the whole graph in an overview and shares concurrent review requests', async () => {
   const large: GraphSnapshotLite = {
     propositions: Array.from({ length: 81 }, (_, index) => ({ id: `n${index}`, name: `Node ${index}`, statement: `Statement ${index}`, aliases: [] })), logicalEdges: [],
   };
@@ -49,7 +49,7 @@ it('compares every block pair across the graph and shares concurrent review requ
       register(definition: { instructions: string }) { assert.ok(definition.instructions.includes('calling submit_result')); return () => {}; },
       start(_id: string, options: WorkerStartOptions) { requests.push(options); return { id: `task${requests.length}` }; },
       async wait() {},
-      get() { return { status: 'succeeded', result: { connections: [implication(['n0'], 'n80')] } }; },
+      get(id: string) { return { status: 'succeeded', result: id === 'task1' ? { batches: [{ ids: large.propositions.map(node => node.id) }] } : { connections: [implication(['n0'], 'n80')] } }; },
     },
   };
   registerGraphConnections(ctx as unknown as BackendContext, {
@@ -60,8 +60,8 @@ it('compares every block pair across the graph and shares concurrent review requ
   const second = handlers.get('review-graph-connections')!();
   assert.equal(first, second);
   const result = await first as { reviewedConcepts: number; connections: ConnectionProposal[]; markdown: string };
-  assert.equal(requests.length, 3);
-  assert.deepEqual(requests.map(request => request.input), [{ block: 1, total: 3 }, { block: 2, total: 3 }, { block: 3, total: 3 }]);
+  assert.equal(requests.length, 2);
+  assert.deepEqual(requests.map(request => request.input), [{ stage: 'overview', concepts: 81 }, { stage: 'review', block: 1, total: 1 }]);
   assert.equal(result.reviewedConcepts, 81);
   assert.equal(result.connections.length, 1);
   assert.ok(result.markdown.includes('Statement 80'));
