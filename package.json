@@ -1,0 +1,26 @@
+{
+  "name": "examharness",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Mock examinations, hybrid marking and evidence-based revision analytics for LearnHarness.",
+  "license": "AGPL-3.0-only",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "lint": "node scripts/lint.mjs",
+    "test": "node --experimental-strip-types --no-warnings --test tests/*.test.ts",
+    "check": "npm run typecheck && npm run lint && npm test && npm run build",
+    "install:local": "npm run build && node scripts/install-plugin-local.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "typescript": "5.9.3"
+  },
+  "dependencies": {
+    "@types/node": "^22.20.7"
+  }
+}
