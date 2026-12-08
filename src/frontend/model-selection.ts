@@ -7,11 +7,11 @@ export function mountModelSelection(
   settings: PluginSettings,
   ui: UiHelpers,
   signal: AbortSignal,
+  options: { showDefaultButton?: boolean } = {},
 ): { sync(settings: PluginSettings): void } {
   let current = structuredClone(settings);
   const modelSlot = el('div');
   const thinkingSlot = el('div');
-  const clearSlot = el('div');
 
   const modelValue = () => (current.modelOverride ? { provider: current.modelOverride.provider, id: current.modelOverride.id } : undefined);
 
@@ -51,16 +51,19 @@ export function mountModelSelection(
     );
   }
 
-  ui.button(clearSlot, 'Use LearnHarness Default', async () => {
-    const updated = await ui.mutate('save-settings', { modelOverride: null }, signal);
-    if (updated) {
-      current = structuredClone(updated.settings);
-      modelHandle.update({ value: undefined });
-      thinkingHandle?.update({ model: undefined, value: undefined });
-    }
-  }, signal, { variant: 'ghost' });
-
-  container.append(modelSlot, thinkingSlot, clearSlot);
+  container.append(modelSlot, thinkingSlot);
+  if (options.showDefaultButton !== false) {
+    const clearSlot = el('div');
+    ui.button(clearSlot, 'Use LearnHarness Default', async () => {
+      const updated = await ui.mutate('save-settings', { modelOverride: null }, signal);
+      if (updated) {
+        current = structuredClone(updated.settings);
+        modelHandle.update({ value: undefined });
+        thinkingHandle?.update({ model: undefined, value: undefined });
+      }
+    }, signal, { variant: 'ghost' });
+    container.append(clearSlot);
+  }
 
   return {
     sync(settings) {

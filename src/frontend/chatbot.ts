@@ -173,7 +173,7 @@ export function renderChatbot(
   composerPanel.append(attachChipsHost, fileInput);
   const modelRow = el('div', 'eh-row');
   modelRow.setAttribute('aria-label', 'Model selection');
-  const modelSelection = mountModelSelection(modelRow, snap.settings, ui, signal);
+  const modelSelection = mountModelSelection(modelRow, snap.settings, ui, signal, { showDefaultButton: false });
   composerPanel.append(modelRow);
   const sendBar = el('div', 'eh-spread');
   const attachActions = el('div', 'eh-row');
