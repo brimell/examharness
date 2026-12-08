@@ -249,6 +249,7 @@ export function createExamHarnessService(ctx: BackendContext, store: Store, cloc
       if (g && Array.isArray(g.propositions)) {
         return {
           propositions: g.propositions,
+          chains: Array.isArray(g.chains) ? g.chains : [],
           logicalEdges: Array.isArray(g.logicalEdges) ? g.logicalEdges : [],
           sessions: g.sessions ?? {},
           nodeSessions: g.nodeSessions ?? {},

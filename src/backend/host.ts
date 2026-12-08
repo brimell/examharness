@@ -64,6 +64,7 @@ export interface GraphProposition {
 }
 
 export interface GraphSnapshotLite {
+  chains?: { premises: string[]; conclusion: string }[];
   propositions: GraphProposition[];
   logicalEdges: { from: string; to: string }[];
   sessions?: Record<string, string>;

@@ -8,6 +8,8 @@ const labels: Record<string, string> = {
   'examharness-mark-answer-v1': 'Answer marking',
   'examharness-chat-builder-v1': 'Chatbot',
   'examharness-syllabus-coverage-v1': 'Syllabus coverage',
+  'examharness-known-concepts-v1': 'Concept preparation',
+  'examharness-graph-connections-v1': 'Graph connections',
 };
 
 /** Poll independently of page renders, including workers without progress notifications. */

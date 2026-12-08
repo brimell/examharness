@@ -1,3 +1,4 @@
+import { mountGraphConnections } from './graph-connections.ts';
 import { importKnownTopics } from './known-topics.ts';
 import { knowledgeExtractionButton, syllabusCoverageButton } from './knowledge.ts';
 import type { AppSnapshot } from '../core/dto.ts';
@@ -411,6 +412,7 @@ export function renderSubjects(container: HTMLElement, snap: AppSnapshot, ui: Ui
   kgActions.append(pickerWrap);
   kgHead.append(kgActions);
   kgPanel.append(kgHead);
+  mountGraphConnections(kgPanel, ui, signal);
 
   const conceptMap = new Map(snap.graph.concepts.map(c => [c.id, c]));
   if (!subject.conceptIds.length) {
