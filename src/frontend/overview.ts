@@ -138,6 +138,7 @@ export function renderOverview(container: HTMLElement, snap: AppSnapshot, ui: Ui
     const tr = el('tr');
     const nameTd = el('td');
     const link = el('button', 'eh-link-btn', s.name);
+    link.title = `View the syllabus, documents and examination history for ${s.name}.`;
     link.type = 'button';
     link.addEventListener('click', () => ui.navigate({ tab: 'subjects', subjectId: s.id }), { signal });
     nameTd.append(link);

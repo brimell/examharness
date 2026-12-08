@@ -41,7 +41,56 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   const node = document.createElement(tag);
   if (className) node.className = className;
   if (text !== undefined) node.textContent = text;
+  if (tag === 'button' && text) node.title = buttonTooltip(text);
   return node;
+}
+
+/** Shared defaults cover every button; callers can supply a more specific title. */
+export function buttonTooltip(label: string): string {
+  const descriptions: Record<string, string> = {
+    '↑': 'Move this question up within its section.',
+    '↓': 'Move this question down within its section.',
+    'Identify syllabus elements not covered': 'Ask the chatbot to identify missing or partially covered syllabus topics and learning objectives.',
+    'Extract current knowledge': 'Match existing knowledge-graph concepts to subjects and syllabus topics.',
+    'Generate via Chatbot': 'Open the chatbot to create subjects or examinations from your materials.',
+    'Generate with Chatbot': 'Open the chatbot to create subjects or examinations from your materials.',
+    'Generate AI Exam': 'Configure an AI-generated examination grounded in this subject’s syllabus and documents.',
+    'New Manual Exam': 'Create an examination and enter its questions and marking criteria manually.',
+    'Import Past Paper': 'Open the subject’s document importer to upload a past examination paper.',
+    'Extract Exam': 'Turn this document into an examination draft for review.',
+    'Start Extraction': 'Start extracting questions and marking criteria from the selected document.',
+    'Clear chat': 'Remove the saved chatbot conversation.',
+    'Attach': 'Choose documents to include with your chatbot message.',
+    'Send': 'Send your message and attachments to the chatbot.',
+    'Cancel': 'Cancel the current operation.',
+    'Close': 'Close this dialog.',
+    'Remove': 'Remove this item from the current list.',
+    'Delete': 'Delete this item.',
+    'Delete Subject': 'Permanently delete this subject, its documents, examinations and attempt history.',
+    'Discard': 'Discard this generated draft.',
+    'Preview': 'Preview the contents of this document.',
+    'Review': 'View this attempt’s answers, marks and feedback.',
+    'Review Draft': 'Review the generated examination before saving it.',
+    'Resume': 'Continue your in-progress assessment.',
+    'Abandon': 'End this attempt without completing it.',
+    'Practice': 'Start an untimed practice session with feedback.',
+    'Show Hint': 'Reveal a hint for the current question.',
+    'Flag for Review': 'Mark this question so you can return to it later.',
+    '⚑ Flagged': 'Remove the review flag from this question.',
+    '← Previous': 'Go to the previous question.',
+    'Next →': 'Go to the next question.',
+    'Submit': 'Review the submission summary before submitting your answers.',
+    'Finish & Submit…': 'Review the submission summary before submitting your answers.',
+    'Confirm & Submit': 'Submit your answers for marking and finish this attempt.',
+    'Override Mark': 'Manually correct the awarded mark and feedback for this question.',
+    'Retry AI Mark': 'Ask the AI marker to mark this response again.',
+    'Retry AI Marking': 'Retry AI marking for this attempt.',
+    'Start Targeted Revision': 'Create a revision set focused on high-priority topics.',
+    'Use LearnHarness Default': 'Use the default LearnHarness model instead of the ExamHarness model selection.',
+    'Export All Data (JSON)': 'Download a JSON backup of all ExamHarness data.',
+    'Import JSON Bundle…': 'Choose an ExamHarness JSON backup to import.',
+  };
+  return descriptions[label] ?? `${label.replace(/^[←→]\s*/, '').replace(/[…]+$/, '')}.`;
 }
 
 export function clear(node: HTMLElement): void {

@@ -1,7 +1,7 @@
 import type { ButtonProps, FrontendContext, WidgetHandle } from '../backend/host.ts';
 import type { AppSnapshot } from '../core/dto.ts';
 import {
-  bindHandle, clear, el, errMsg, lifetime, type NavTab, type RouteState, type UiHelpers,
+  bindHandle, buttonTooltip, clear, el, errMsg, lifetime, type NavTab, type RouteState, type UiHelpers,
 } from './dom.ts';
 import { renderOverview } from './overview.ts';
 import { renderSubjects } from './subjects.ts';
@@ -90,6 +90,7 @@ export function activate(ctx: FrontendContext): () => void {
       opts: Partial<ButtonProps> = {},
     ): WidgetHandle<ButtonProps> => {
       const slot = el('span', 'eh-btn-slot');
+      slot.title = opts.title ?? buttonTooltip(label);
       parent.append(slot);
       let busy = false;
       let userDisabled = Boolean(opts.disabled);
@@ -99,6 +100,7 @@ export function activate(ctx: FrontendContext): () => void {
           size: 'sm',
           variant: 'outline',
           ...opts,
+          title: slot.title,
           onClick: async () => {
             if (busy || userDisabled || signal.aborted) return;
             busy = true;
@@ -118,7 +120,9 @@ export function activate(ctx: FrontendContext): () => void {
       return {
         update(props) {
           if (Object.hasOwn(props, 'disabled')) userDisabled = Boolean(props.disabled);
-          handle.update({ ...props, disabled: busy || userDisabled });
+          if (props.title !== undefined) slot.title = props.title;
+          else if (props.label !== undefined) slot.title = opts.title ?? buttonTooltip(props.label);
+          handle.update({ ...props, title: slot.title, disabled: busy || userDisabled });
         },
         dispose: () => handle.dispose(),
       };
@@ -267,6 +271,7 @@ export function activate(ctx: FrontendContext): () => void {
 
       NAV_TABS.forEach((t, idx) => {
         const btn = el('button', 'eh-tab', t.label);
+        btn.title = `Open ${t.label}.`;
         btn.type = 'button';
         btn.setAttribute('role', 'tab');
         btn.addEventListener('click', () => ui.navigate({ tab: t.id }), { signal: mountScope.signal });

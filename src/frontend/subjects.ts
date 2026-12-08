@@ -208,6 +208,7 @@ export function renderSubjects(container: HTMLElement, snap: AppSnapshot, ui: Ui
       const heading = el('div', 'eh-spread');
       const title = el('h3', 'eh-h3');
       const link = el('button', 'eh-link-btn', item.name);
+      link.title = `View the syllabus, documents and examination history for ${item.name}.`;
       link.type = 'button';
       link.addEventListener('click', () => ui.navigate({ subjectId: item.id }), { signal });
       title.append(link);
