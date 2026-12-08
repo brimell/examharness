@@ -320,6 +320,14 @@ export function activate(ctx: FrontendContext): () => void {
         if (!forceFullRebuild && key === renderedTabKey && activeTabSync?.(snapshot)) {
           return;
         }
+        // Saving a topic rebuilds this view. Preserve every scrolling ancestor,
+        // including the host pane, so browser anchoring cannot move the viewport.
+        const scrollPositions: { element: HTMLElement; top: number; left: number }[] = [];
+        if (!forceFullRebuild && key === renderedTabKey && route.tab === 'subjects') {
+          for (let element: HTMLElement | null = main; element; element = element.parentElement) {
+            scrollPositions.push({ element, top: element.scrollTop, left: element.scrollLeft });
+          }
+        }
         renderedTabKey = key;
         activeTabSync = null;
         tabScope?.abort();
@@ -355,6 +363,10 @@ export function activate(ctx: FrontendContext): () => void {
           case 'settings':
             renderSettingsView(main, snapshot, ui, tabScope.signal);
             break;
+        }
+        for (const { element, top, left } of scrollPositions) {
+          element.scrollTop = top;
+          element.scrollLeft = left;
         }
       }
 
