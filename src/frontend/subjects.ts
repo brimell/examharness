@@ -307,8 +307,11 @@ export function renderSubjects(container: HTMLElement, snap: AppSnapshot, ui: Ui
       try {
         await importKnownTopics(subject, subject.topics, ui.ctx.signal, topic => ui.ctx.call<{ markdown: string }>('prepare-known-topic', { subjectId: subject.id, topicId: topic.id }), message => {
           if (!signal.aborted) ui.setFlash(message);
+        }, async topicIds => {
+          const linked = await ui.mutate('link-known-topic-concepts', { subjectId: subject.id, topicIds }, ui.ctx.signal);
+          if (!linked) throw new Error('Concepts were imported, but their subject links could not be saved. Please retry.');
         });
-        if (!signal.aborted) ui.setFlash('Already known concepts added to the knowledge graph.');
+        if (!signal.aborted) ui.setFlash('Already known concepts added and linked to the subject.');
       } catch (error) {
         if (!signal.aborted) ui.setFlash(errMsg(error), 'error');
       }

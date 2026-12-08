@@ -34,6 +34,7 @@ export function activate(ctx: BackendContext): () => void {
   handle('reconcile', () => { service.reconcile(); return service.snapshot(); });
   handle('save-settings', input => service.saveSettings(input));
   handle('save-subject', input => service.saveSubject(input));
+  handle('link-known-topic-concepts', input => service.linkKnownTopicConcepts(input));
   handle('delete-subject', input => service.deleteSubject(input));
   handle('import-document', input => service.importDocument(input));
   handle('read-document', input => service.readDocument(input));

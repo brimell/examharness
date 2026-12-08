@@ -1,3 +1,4 @@
+import { linkImportedTopics } from '../core/known-topic-links.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import type { BackendContext, GraphSnapshotLite, ModelSpec, TaskSnapshot } from './host.ts';
 import type { Store } from './store.ts';
@@ -196,6 +197,7 @@ export interface ExamHarnessService {
   reconcile(now?: number): void;
   saveSettings(patch: unknown): AppSnapshot;
   saveSubject(input: unknown): AppSnapshot;
+  linkKnownTopicConcepts(input: unknown): AppSnapshot;
   deleteSubject(input: unknown): AppSnapshot;
   importDocument(input: unknown): { state: AppSnapshot; document: SourceDocument; duplicate: boolean };
   readDocument(input: unknown): { id: string; markdown: string };
@@ -249,6 +251,7 @@ export function createExamHarnessService(ctx: BackendContext, store: Store, cloc
       if (g && Array.isArray(g.propositions)) {
         return {
           propositions: g.propositions,
+          fileSources: g.fileSources ?? {},
           chains: Array.isArray(g.chains) ? g.chains : [],
           logicalEdges: Array.isArray(g.logicalEdges) ? g.logicalEdges : [],
           sessions: g.sessions ?? {},
@@ -1200,6 +1203,20 @@ export function createExamHarnessService(ctx: BackendContext, store: Store, cloc
       }
     });
     return snapshot(now);
+  }
+
+  function linkKnownTopicConcepts(input: unknown): AppSnapshot {
+    if (!isObj(input)) fail('Invalid topic link request.');
+    const subjectId = reqStr(input.subjectId, 'Subject ID');
+    if (!Array.isArray(input.topicIds) || input.topicIds.some(id => typeof id !== 'string')) fail('Topic IDs must be strings.');
+    const topicIds = input.topicIds as string[];
+    const graph = safeGraph();
+    change(state => {
+      const subject = requireSubject(state, subjectId);
+      linkImportedTopics(subject, topicIds, graph);
+      subject.updatedAt = clock();
+    });
+    return snapshot();
   }
 
   function deleteSubject(input: unknown): AppSnapshot {
@@ -2239,6 +2256,7 @@ export function createExamHarnessService(ctx: BackendContext, store: Store, cloc
     reconcile,
     saveSettings,
     saveSubject,
+    linkKnownTopicConcepts,
     deleteSubject,
     importDocument,
     readDocument,

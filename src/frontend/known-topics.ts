@@ -1,7 +1,8 @@
+import { knownTopicFilename } from '../core/known-topic-links.ts';
 import type { Subject, SyllabusTopic } from '../core/types.ts';
 
 /** Use the host's extractor/auditor/merger rather than writing graph ledgers. */
-export async function importKnownTopics(subject: Subject, topics: SyllabusTopic[], signal: AbortSignal, prepare: (topic: SyllabusTopic) => Promise<{ markdown: string }>, onProgress?: (message: string) => void): Promise<void> {
+export async function importKnownTopics(subject: Subject, topics: SyllabusTopic[], signal: AbortSignal, prepare: (topic: SyllabusTopic) => Promise<{ markdown: string }>, onProgress?: (message: string) => void, onImported?: (topicIds: string[]) => Promise<void>): Promise<void> {
   const added = topics.filter(topic => topic.alreadyKnown);
   if (!added.length) return;
   const form = new FormData();
@@ -10,9 +11,7 @@ export async function importKnownTopics(subject: Subject, topics: SyllabusTopic[
     const prepared = await prepare(topic);
     if (!prepared.markdown?.trim()) throw new Error(`No concepts were prepared for ${topic.name}.`);
     const text = `# ${subject.name}: ${topic.name}\n\n${prepared.markdown}`;
-    // The native graph uses the filename as its visible source/cluster label.
-    const readable = (value: string) => value.replace(/[\\/:*?"<>|\x00-\x1f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 90) || 'Syllabus';
-    const filename = `${readable(subject.name)} — ${readable(topic.name)}.md`;
+    const filename = knownTopicFilename(subject, topic);
     form.append('files', new File([text], filename, { type: 'text/markdown' }));
   }
   onProgress?.(`Importing ${added.length} prepared topics into the graph; checking existing concepts…`);
@@ -21,6 +20,16 @@ export async function importKnownTopics(subject: Subject, topics: SyllabusTopic[
   const data: unknown = await response.json();
   if (!data || typeof data !== 'object' || !('results' in data) || !Array.isArray(data.results) || data.results.length !== added.length) {
     throw new Error('The knowledge import returned an incomplete result. Please try again.');
+  }
+  // Import responses may be out of order: the host supplies the original request index.
+  const successfulIds = data.results.flatMap((result: unknown, index: number) => {
+    if (!result || typeof result !== 'object' || !('ok' in result) || result.ok !== true) return [];
+    const requestIndex = 'requestIndex' in result ? result.requestIndex : index;
+    return typeof requestIndex === 'number' && Number.isInteger(requestIndex) && added[requestIndex] ? [added[requestIndex]!.id] : [];
+  });
+  if (successfulIds.length && onImported) {
+    onProgress?.('Linking imported concepts to the subject and syllabus topics…');
+    await onImported(successfulIds);
   }
   const failedIndex = data.results.findIndex((result: unknown) => !result || typeof result !== 'object' || !('ok' in result) || result.ok !== true);
   if (failedIndex >= 0) {

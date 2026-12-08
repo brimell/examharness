@@ -102,3 +102,19 @@ it('expands saved selected topic objectives and course materials before native e
   subject.topics[0]!.alreadyKnown = false;
   await assert.rejects(async () => handlers.get('prepare-known-topic')!({ subjectId: subject.id, topicId: subject.topics[0]!.id }), /already-known/);
 });
+
+it('links successful imports by request index even when bulk responses are out of order and partly fail', async () => {
+  const subject = createExampleFixtures(1).subject;
+  const topics = subject.topics.slice(0, 2).map(topic => ({ ...topic, alreadyKnown: true }));
+  const original = globalThis.fetch;
+  let linked: string[] = [];
+  globalThis.fetch = async () => Response.json({ results: [
+    { requestIndex: 1, ok: true },
+    { requestIndex: 0, ok: false, error: 'Import failed' },
+  ] });
+  try {
+    await assert.rejects(importKnownTopics(subject, topics, new AbortController().signal, prepare, undefined,
+      async ids => { linked = ids; }), /Import failed/);
+    assert.deepEqual(linked, [topics[1]!.id]);
+  } finally { globalThis.fetch = original; }
+});

@@ -57,6 +57,7 @@ export interface ModelCatalog {
 }
 
 export interface GraphProposition {
+  provenance?: { chatId: string; messageId?: string }[];
   id: string;
   name: string;
   statement: string;
@@ -64,6 +65,7 @@ export interface GraphProposition {
 }
 
 export interface GraphSnapshotLite {
+  fileSources?: Record<string, string>;
   chains?: { premises: string[]; conclusion: string }[];
   propositions: GraphProposition[];
   logicalEdges: { from: string; to: string }[];

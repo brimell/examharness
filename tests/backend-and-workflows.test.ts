@@ -634,3 +634,29 @@ describe('Worker activity', () => {
     }
   });
 });
+
+it('persists imported topic associations through the backend and returns refreshed graph concepts', async () => {
+  const { knownTopicFilename } = await import('../src/core/known-topic-links.ts');
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'examharness-links-'));
+  const host = createMockBackendHost(directory);
+  try {
+    const store = openStore(directory);
+    const service = createExamHarnessService(host.ctx, store);
+    const snapshot = service.saveSubject({ name: 'Subject', conceptIds: ['existing'], topics: [{ id: 'topic', name: 'Topic', alreadyKnown: true, conceptIds: ['previous'] }] });
+    const subject = snapshot.subjects[0]!;
+    host.ctx.learning.graph = () => ({
+      propositions: [{ id: 'native-node', name: 'Imported fact', statement: 'A precise fact.', aliases: [], provenance: [{ chatId: 'source' }] }],
+      logicalEdges: [], fileSources: { source: knownTopicFilename(subject, subject.topics[0]!) },
+    });
+    const refreshed = service.linkKnownTopicConcepts({ subjectId: subject.id, topicIds: ['topic'] });
+    assert.deepEqual(refreshed.subjects[0]!.conceptIds, ['existing', 'native-node']);
+    assert.deepEqual(refreshed.subjects[0]!.topics[0]!.conceptIds, ['previous', 'native-node']);
+    assert.equal(refreshed.graph.concepts[0]!.id, 'native-node');
+    const persisted = openStore(directory).get().subjects[0]!;
+    assert.deepEqual(persisted.conceptIds, refreshed.subjects[0]!.conceptIds);
+    service.dispose();
+  } finally {
+    await host.deactivate();
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
