@@ -1,3 +1,4 @@
+import { mountModelSelection } from './model-selection.ts';
 import type { ButtonProps, WidgetHandle } from '../backend/host.ts';
 import type { AppSnapshot, ChatMessageView } from '../core/dto.ts';
 import { type DocumentKind } from '../core/types.ts';
@@ -170,6 +171,10 @@ export function renderChatbot(
   }, { signal });
   renderQueuedAttachments();
   composerPanel.append(attachChipsHost, fileInput);
+  const modelRow = el('div', 'eh-row');
+  modelRow.setAttribute('aria-label', 'Model selection');
+  const modelSelection = mountModelSelection(modelRow, snap.settings, ui, signal);
+  composerPanel.append(modelRow);
   const sendBar = el('div', 'eh-spread');
   const attachActions = el('div', 'eh-row');
   const attachBtnHandle = ui.button(attachActions, 'Attach', () => fileInput.click(), signal, { variant: 'ghost' });
@@ -409,6 +414,7 @@ export function renderChatbot(
   return {
     trySyncChatbot(next: AppSnapshot): boolean {
       snap = next;
+      modelSelection.sync(next.settings);
       syncButtonStates();
       renderThread();
       return true;

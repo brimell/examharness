@@ -1,6 +1,7 @@
 import type { SettingsRow } from '../backend/host.ts';
 import type { AppSnapshot } from '../core/dto.ts';
 import type { PluginSettings } from '../core/types.ts';
+import { mountModelSelection } from './model-selection.ts';
 import { bindHandle, el, errMsg, type UiHelpers } from './dom.ts';
 
 export function renderSettingsView(container: HTMLElement, snap: AppSnapshot, ui: UiHelpers, signal: AbortSignal): void {
@@ -19,58 +20,7 @@ export function renderSettingsView(container: HTMLElement, snap: AppSnapshot, ui
     el('div', undefined, 'Model selection for AI exam generation, past-paper extraction & semantic marking'),
   );
   const pickerRow = el('div', 'eh-row');
-  const modelSlot = el('div');
-  const thinkingSlot = el('div');
-  const clearSlot = el('div');
-
-  const modelValue = () => (current.modelOverride ? { provider: current.modelOverride.provider, id: current.modelOverride.id } : undefined);
-
-  let thinkingHandle: ReturnType<NonNullable<typeof ui.ctx.ui.mountThinkingPicker>> | null = null;
-  const modelHandle = bindHandle(
-    ui.ctx.ui.mountModelPicker(modelSlot, {
-      value: modelValue(),
-      async onChange(picked) {
-        const nextOverride = { provider: picked.provider, id: picked.id };
-        const updated = await ui.mutate('save-settings', { modelOverride: nextOverride }, signal);
-        if (updated) {
-          current = structuredClone(updated.settings);
-          modelHandle.update({ value: modelValue() });
-          thinkingHandle?.update({ model: modelValue(), value: current.modelOverride?.thinkingLevel });
-        }
-      },
-    }, { signal }),
-    signal,
-  );
-
-  if (typeof ui.ctx.ui.mountThinkingPicker === 'function') {
-    thinkingHandle = bindHandle(
-      ui.ctx.ui.mountThinkingPicker(thinkingSlot, {
-        model: modelValue(),
-        value: current.modelOverride?.thinkingLevel,
-        async onChange(level) {
-          if (!current.modelOverride) return;
-          const nextOverride = { ...current.modelOverride, thinkingLevel: level };
-          const updated = await ui.mutate('save-settings', { modelOverride: nextOverride }, signal);
-          if (updated) {
-            current = structuredClone(updated.settings);
-            thinkingHandle?.update({ model: modelValue(), value: current.modelOverride?.thinkingLevel });
-          }
-        },
-      }, { signal }),
-      signal,
-    );
-  }
-
-  ui.button(clearSlot, 'Use LearnHarness Default', async () => {
-    const updated = await ui.mutate('save-settings', { modelOverride: null }, signal);
-    if (updated) {
-      current = structuredClone(updated.settings);
-      modelHandle.update({ value: undefined });
-      thinkingHandle?.update({ model: undefined, value: undefined });
-    }
-  }, signal, { variant: 'ghost' });
-
-  pickerRow.append(modelSlot, thinkingSlot, clearSlot);
+  mountModelSelection(pickerRow, current, ui, signal);
   modelBox.append(modelHead, el('p', 'eh-muted eh-mt-xs', 'When unset, ExamHarness uses your LearnHarness default / strong model slot without requiring any separate API key.'), pickerRow);
   settingsPanel.append(modelBox);
 
