@@ -173,7 +173,7 @@ export function registerAgentIntegration(ctx: BackendContext, service: ExamHarne
                     weight: typeof rt.weight === 'number' ? rt.weight : (prev?.weight ?? 10),
                     learningObjectives: Array.isArray(rt.learningObjectives) ? rt.learningObjectives : (prev?.learningObjectives ?? []),
                     conceptIds: Array.isArray(rt.conceptIds)
-                      ? rt.conceptIds.filter((c): c is string => typeof c === 'string' && knownConcepts.has(c))
+                      ? [...new Set(rt.conceptIds.filter((c): c is string => typeof c === 'string' && knownConcepts.has(c)))]
                       : (prev?.conceptIds ?? []),
                   };
                 })
