@@ -730,7 +730,27 @@ textarea.eh-input {
 }
 
 /* Embedded Chatbot */
+.eh-page-chat {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  padding-bottom: 16px;
+}
+.eh-page-chat > .eh-tabs,
+.eh-page-chat > .eh-flash {
+  flex-shrink: 0;
+}
+.eh-page-chat > .eh-main {
+  flex: 1;
+  min-height: 0;
+}
+.eh-chat-header {
+  flex-shrink: 0;
+}
 .eh-chat-composer {
+  flex-shrink: 0;
+  margin-top: auto;
   border: 1px solid var(--border, rgba(128, 128, 128, 0.28));
   border-radius: 16px;
   padding: 12px;
@@ -744,7 +764,8 @@ textarea.eh-input {
   background: var(--muted, rgba(128, 128, 128, 0.12));
 }
 .eh-chat-thread {
-  max-height: 460px;
+  flex: 1;
+  min-height: 0;
   padding: 8px 0;
   overflow-y: auto;
 }
