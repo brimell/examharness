@@ -1,0 +1,125 @@
+# ExamHarness — Examination Preparation Plugin for LearnHarness
+
+**ExamHarness** is an open-source community plugin for [LearnHarness](https://github.com/amosblomqvist/learnharness) (`minAppVersion: 0.8.0`, Plugin API v1) that bridges the gap between acquiring knowledge and demonstrating mastery under formal academic examination conditions.
+
+It combines realistic mock examinations, syllabus and past-paper management, hybrid deterministic and rubric-based AI marking, and transparent statistical mastery estimation integrated directly with your LearnHarness knowledge graph and teaching agents.
+
+---
+
+## Supported Features
+
+- **Dedicated Native View & Eight-Tab Workspace**: `Overview`, `Subjects`, `Exam Library`, `Chatbot`, `Practice`, `Results`, `Analytics` and `Settings`, styled natively with LearnHarness design tokens in both light and dark modes, plus Sidebar, Graph and Keyboard Shortcut actions.
+- **Subjects & Syllabus Management**: Configure examination dates, target grades, custom grade boundaries, syllabus topics with relative weightings and learning objectives, and linked LearnHarness knowledge-graph propositions (`ctx.ui.mountKnowledgePicker`).
+- **Document & Past-Paper Ingestion**: Convert local PDF, Markdown and plain-text past papers, mark schemes, examiner reports, lecture slides and syllabuses via LearnHarness’s deterministic `ctx.documents.toMarkdown` converter with SHA-256 duplicate detection, source locators and mandatory structured extraction review before saving.
+- **AI-Generated & Question-Bank Examinations**: Generate novel syllabus-, concept- and document-grounded mock examinations (or assemble deterministically from your existing subject question bank without model calls) across configurable question counts, total marks, durations, difficulty tiers, cognitive levels (`recall` through `synthesis`), negative marking and custom instructions.
+- **Ten Question Formats**:
+  1. Single-answer multiple choice (`single-choice`)
+  2. Multiple-answer multiple choice with optional proportional partial credit (`multiple-choice`)
+  3. True or false (`true-false`)
+  4. Numerical answers with absolute and relative tolerances (`numerical`)
+  5. Short written answers with optional deterministic exact-match list (`short-text`)
+  6. Extended written answers (`extended-text`)
+  7. Mathematical expressions (`math-expression`)
+  8. Programming questions (`programming`, static rubric evaluation)
+  9. Fill-in-the-blank questions (`fill-blank`)
+  10. Multi-part structured questions (`multi-part`)
+- **Distraction-Minimised Examination Environment**:
+  - **Examination mode**: Fixed duration derived from persisted timestamps, automatic submission on expiry, no hints or immediate feedback, frozen examination snapshot, and backend-enforced solution/rubric redaction until submission.
+  - **Practice mode**: Optional timer, per-question *Check Answer*, optional hints, configurable retries and immediate explanations.
+  - **Targeted revision mode**: Automatically selects questions targeting weak topics/concepts and previously missed items.
+  - Survives LearnHarness restarts and interruptions without losing answers or remaining time.
+- **Hybrid Marking Engine & Manual Audit Trail**:
+  - **Deterministic marking** for choice, true/false, numerical, fill-blank, exact short-text/math answers and unanswered items — zero unnecessary LLM calls.
+  - **AI-assisted rubric marking** via `ctx.workers` using your configured LearnHarness model, programmatic criterion summation and bounds clamping, prompt-injection delimiters, explicit provisional-mark labelling, retryable marking jobs, and manual mark overrides with a timestamped audit trail.
+- **Transparent Analytics & Knowledge-Graph Integration**:
+  - Explicitly separates **Syllabus Coverage**, **Observed Performance**, **Estimated Mastery** (recency-weighted Beta-Bernoulli posterior with 90% credible intervals and minimum effective sample size guards), **Longitudinal Retention** and **Examination Readiness**.
+  - Traverses `ctx.learning.graph().logicalEdges` to detect **foundational prerequisite weaknesses** (weak concepts that are premises for downstream weak concepts) and highlights discrepancies between existing teaching sessions and low examination scores with 1-click navigation (`ctx.app.openSession`).
+- **Teaching Agent Integration**: Contributes seven `examharness_*` tools and additive instructions to LearnHarness `teacher`, `practice` and `prober` agents while blocking access to solutions and rubrics during active examination attempts.
+- **Included Fixtures & Portable Data**: Ships two synthetic **Computer Systems** examinations (a 25-question / 100-mark / 120-minute MCQ paper across 9 topics, and a 50-mark mixed numerical, written, programming and multi-part paper) plus documented `examharness-export` v1 JSON export and import.
+
+---
+
+## Generate subjects and exams with the chatbot
+
+Open **Chatbot**, paste your syllabus or notes, and describe what you want: “Create a Biology subject from these notes and generate a 20-question, 45-minute mock exam.” You can also attach PDF, Markdown, or text files. Generation uses your configured LearnHarness model and may incur provider costs.
+
+Select an existing subject to add material to it, or leave the target unset to create subjects. Enable existing subject documents to ground the request in saved material. Attached files can optionally be saved as subject documents. Successful replies link to the generated subjects and examinations in the Exam Library.
+
+Use **Cancel** to stop an active request. Failed requests display an error; send a new message to retry. Clearing chat history preserves saved subjects, documents, and exams.
+
+## Installation
+
+### Option A — Build and install from outside the plugins directory
+
+1. In LearnHarness, open **Settings → Community plugins**, exit Restricted mode, and note your `<plugins-directory>` path (for example `~/Library/Application Support/LearnHarness/data/plugins` on macOS).
+2. From this repository, install build dependencies and run the portable local installer:
+
+```sh
+npm ci
+npm run install:local -- "<plugins-directory>"
+```
+
+3. In LearnHarness **Settings → Community plugins**, click **Refresh** and enable **ExamHarness**. (When updating already-loaded plugin code, restart LearnHarness after running `install:local`; sibling `data/` is preserved.)
+
+### Option B — Clone directly inside `<plugins-directory>`
+
+```sh
+git clone <repository-url> "<plugins-directory>/examharness"
+cd "<plugins-directory>/examharness"
+npm ci
+npm run build
+```
+
+### Option C — Install a prebuilt release archive
+
+Run `npm run package` to emit `releases/examharness-0.1.0.zip` (containing `examharness/dist/*`), or extract a release ZIP so its built files occupy `<plugins-directory>/examharness/dist/manifest.json` alongside `main.js`, `backend.cjs` and `styles.css`.
+
+---
+
+## Privacy, Security & Integrity Notes
+
+- **Local-only storage**: All subjects, imported Markdown documents, examinations, attempts and evidence records live inside your local LearnHarness plugin data directory (`ctx.dataDirectory`). No external account, hosted backend, separate API key or telemetry exists.
+- **Model usage & cost**: AI examination generation, past-paper structured extraction and semantic marking use your existing LearnHarness model configuration (`ctx.workers` / `ctx.inference.catalog()`) and may incur usage cost with your configured provider. Unrelated documents are never sent; grounding documents are scoped to the selected subject and size-bounded.
+- **Untrusted content & code safety**: Imported documents and student answers are wrapped in escaped data delimiters and treated as untrusted input. Student or model-generated programming answers are **never** executed on the host machine.
+- **Provisional AI marks & self-study scope**: AI-assisted marks are provisional estimates rather than authoritative academic grades and can always be overridden manually. Examination mode is a self-study simulation, not a locked-down proctoring system.
+
+---
+
+## Host API Limitations & Scope Boundaries
+
+- **Read-only knowledge graph (`ctx.learning`)**: LearnHarness Plugin API v1 intentionally provides read-only access to core learning records and the knowledge graph. ExamHarness links directly to existing graph propositions, reads `logicalEdges` prerequisites and opens linked native teaching sessions (`ctx.app.openSession`), while storing derived `AssessmentEvidence` in ExamHarness’s own atomic JSON store rather than mutating core graph files.
+- **Starting new native sessions**: `ctx.app.openSession(id)` opens existing LearnHarness sessions associated with a concept; creating a brand-new native chat programmatically is not exposed in Plugin API v1, while any active teaching/practice session can pull ExamHarness weaknesses directly via the registered `examharness_*` agent tools.
+- **PDF conversion without OCR**: `ctx.documents.toMarkdown` uses LearnHarness’s deterministic PDF text extractor (up to 25 MiB / 1,000 pages / 2 MiB Markdown, one active conversion at a time) and does not perform OCR on scanned image-only PDFs or transfer embedded raster diagrams to workers.
+- **Deferred specialist question types**: Diagram drawing, interactive code execution sandboxes, table completion, drag-and-drop matching/ordering and image-hotspot questions are intentionally omitted in `0.1.0` in favour of reliable, well-tested support across the 10 core academic question types.
+
+---
+
+## Troubleshooting
+
+- **"No model is configured in LearnHarness"**: Configure a default or strong/cheap model slot in LearnHarness **Settings → Agent → Models**, or pick an explicit model override in **ExamHarness → Settings**.
+- **Document import busy or refused**: LearnHarness allows one `documents.toMarkdown` conversion at a time across plugins and refuses image-only scanned PDFs (no OCR) or files over 25 MiB. Convert scanned papers with external OCR first.
+- **Changes not appearing after rebuild**: Click **Refresh** in **Settings → Community plugins** for first discovery, and restart LearnHarness after updating an already-enabled plugin.
+
+---
+
+## Development Workflow
+
+Requires **Node.js ≥ 22.18**.
+
+```sh
+npm ci
+npm run typecheck   # Strict TypeScript check (tsc --noEmit)
+npm run lint        # Manifest & static security/DOM safety lint
+npm test            # Node built-in test runner over tests/*.test.ts
+npm run build       # Bundle dist/main.js, dist/backend.cjs, dist/styles.css, dist/manifest.json
+npm run check       # Run typecheck + lint + test + build
+npm run package     # Build community-catalog compatible ZIP in releases/
+```
+
+See [docs/architecture.md](./docs/architecture.md) for architectural and data-format details, and [CONTRIBUTING.md](./CONTRIBUTING.md) for contribution guidelines.
+
+---
+
+## Licence
+
+Licensed under the **GNU Affero General Public License v3.0 only (`AGPL-3.0-only`)**, matching LearnHarness and its official plugins. See [LICENSE](./LICENSE).
