@@ -276,6 +276,21 @@ describe('Frontend lifecycle, 8-tab navigation and full-stack integration', () =
       // Overview rendered Computer Systems
       assert.match((viewHost as unknown as FakeElement).textContent, /Computer Systems/);
 
+      // Subjects starts with summaries and opens details only after selecting a subject.
+      const host = viewHost as unknown as FakeElement;
+      tabs[1]!.click();
+      assert.match(host.textContent, /Select a subject to view/);
+      assert.doesNotMatch(host.textContent, /Documents & Past-Paper Ingestion/);
+      assert.equal(host.querySelectorAll('select').length, 0);
+      const subjectLink = host.querySelectorAll('.eh-link-btn').find(b => b.textContent === 'Computer Systems');
+      assert.ok(subjectLink);
+      subjectLink.click();
+      assert.match(host.textContent, /Documents & Past-Paper Ingestion/);
+      tabs[0]!.click();
+      tabs[1]!.click();
+      assert.match(host.textContent, /Select a subject to view/);
+      assert.doesNotMatch(host.textContent, /Documents & Past-Paper Ingestion/);
+
       // Click through all 8 tabs and verify each renders cleanly without throwing or leaking
       for (const tab of tabs) {
         tab.click();

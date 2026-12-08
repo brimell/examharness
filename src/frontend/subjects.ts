@@ -170,23 +170,12 @@ function openSubjectModal(existing: Subject | null, snap: AppSnapshot, ui: UiHel
 
 export function renderSubjects(container: HTMLElement, snap: AppSnapshot, ui: UiHelpers, signal: AbortSignal): void {
   const topBar = el('div', 'eh-spread eh-toolbar');
-  const selectorRow = el('div', 'eh-row');
-  if (snap.subjects.length) {
-    const activeId = snap.subjects.some(s => s.id === ui.route.subjectId)
-      ? ui.route.subjectId!
-      : snap.subjects[0]!.id;
-    if (ui.route.subjectId !== activeId) ui.route.subjectId = activeId;
-
-    const sel = el('select', 'eh-input eh-select-inline');
-    sel.setAttribute('aria-label', 'Select subject');
-    for (const s of snap.subjects) {
-      const opt = el('option', undefined, s.name);
-      opt.value = s.id;
-      if (s.id === activeId) opt.selected = true;
-      sel.append(opt);
-    }
-    sel.addEventListener('change', () => ui.navigate({ subjectId: sel.value }), { signal });
-    selectorRow.append(sel);
+  const subject = snap.subjects.find(s => s.id === ui.route.subjectId);
+  const navigation = el('div');
+  if (subject) {
+    ui.button(navigation, '← All Subjects', () => ui.navigate({ subjectId: null }), signal, { variant: 'ghost' });
+  } else {
+    navigation.append(el('h2', 'eh-h2', `Subjects (${snap.subjects.length})`));
   }
   const actions = el('div', 'eh-row');
   ui.button(actions, 'New Subject', () => openSubjectModal(null, snap, ui, signal), signal, { variant: 'default' });
@@ -197,7 +186,7 @@ export function renderSubjects(container: HTMLElement, snap: AppSnapshot, ui: Ui
       if (next && next.subjects[0]) ui.navigate({ subjectId: next.subjects[0].id });
     }, signal);
   }
-  topBar.append(selectorRow, actions);
+  topBar.append(navigation, actions);
   container.append(topBar);
 
   if (!snap.subjects.length) {
@@ -210,7 +199,41 @@ export function renderSubjects(container: HTMLElement, snap: AppSnapshot, ui: Ui
     return;
   }
 
-  const subject = snap.subjects.find(s => s.id === ui.route.subjectId) ?? snap.subjects[0]!;
+  if (!subject) {
+    container.append(el('p', 'eh-muted', 'Select a subject to view its syllabus, documents and examination history.'));
+    const list = el('div', 'eh-stack');
+    for (const item of snap.subjects) {
+      const summary = el('section', 'eh-panel');
+      const heading = el('div', 'eh-spread');
+      const title = el('h3', 'eh-h3');
+      const link = el('button', 'eh-link-btn', item.name);
+      link.type = 'button';
+      link.addEventListener('click', () => ui.navigate({ subjectId: item.id }), { signal });
+      title.append(link);
+      heading.append(title);
+      ui.button(heading, 'View Subject', () => ui.navigate({ subjectId: item.id }), signal, { variant: 'outline' });
+      summary.append(heading);
+      if (item.description) summary.append(el('p', 'eh-muted', item.description));
+      const metadata = el('dl', 'eh-meta-strip');
+      const analytics = snap.analytics[item.id];
+      const exams = snap.exams.filter(e => e.subjectId === item.id && !e.archived).length;
+      const documents = snap.documents.filter(d => d.subjectId === item.id).length;
+      for (const [label, value] of [
+        ['Examination Date', item.examDate || 'Not set'],
+        ['Target Grade', item.targetGrade || 'Not set'],
+        ['Syllabus Coverage', `${analytics?.coverage.covered ?? 0}/${item.topics.length} topics assessed`],
+        ['Resources', `${exams} examinations · ${documents} documents`],
+      ]) {
+        const entry = el('div');
+        entry.append(el('dt', undefined, label), el('dd', undefined, value));
+        metadata.append(entry);
+      }
+      summary.append(metadata);
+      list.append(summary);
+    }
+    container.append(list);
+    return;
+  }
   const an = snap.analytics[subject.id];
 
   // Subject header summary card
@@ -230,7 +253,7 @@ export function renderSubjects(container: HTMLElement, snap: AppSnapshot, ui: Ui
       ui.button(footer, 'Delete Subject', async () => {
         const res = await ui.mutate('delete-subject', { id: subject.id }, ms);
         if (res) {
-          ui.navigate({ subjectId: res.subjects[0]?.id ?? null });
+          ui.navigate({ subjectId: null });
           close();
         }
       }, ms, { variant: 'destructive' });

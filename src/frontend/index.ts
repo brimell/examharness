@@ -211,6 +211,7 @@ export function activate(ctx: FrontendContext): () => void {
       ctx,
       route,
       navigate(patch) {
+        if (patch.tab === 'subjects' && !Object.hasOwn(patch, 'subjectId')) route.subjectId = null;
         Object.assign(route, patch);
         setFlashFn(null);
         onRouteChange();
