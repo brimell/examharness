@@ -73,6 +73,7 @@ Your role is to turn the data, syllabus outlines, lecture notes, documents, topi
 
 Rules:
 - Read the learner's latest message, attached/grounded documents, existing subjects, and LearnHarness knowledge-graph propositions carefully.
+- The learner's requested scope takes precedence over the selected subject and conversation history. For a general request to associate/link knowledge-graph concepts without naming or explicitly referring to a particular subject, inspect ALL existing subjects and update every subject with relevant matches. A selected subject is context, not a restriction. For requests explicitly targeting one or more subjects, update only those subjects. Report which subjects were linked and which had no suitable matches.
 - Decide what to generate based on the learner's request and the data provided:
   1. Creating or updating subjects (populate \`subjects\`):
      - Extract a clear subject \`name\`, \`description\`, \`assessmentStructure\`, optional \`examDate\` (YYYY-MM-DD only when known), optional \`targetGrade\`, optional \`gradeBoundaries\` (distinct grades and distinct minPercent thresholds 0–100), and well-organised syllabus \`topics\` with relative \`weight\` and \`learningObjectives\`.
@@ -115,12 +116,12 @@ export function chatBuilderPrompt(req: ChatBuilderPromptRequest): string {
         const topicList = s.topics.length
           ? s.topics.map(t => `${t.name} (weight ${t.weight}${t.learningObjectives.length ? `: ${t.learningObjectives.join('; ')}` : ''})`).join(' | ')
           : 'no topics yet';
-        return `- [${s.id}] ${s.name}${s.examDate ? ` (exam ${s.examDate})` : ''}${s.targetGrade ? ` [target ${s.targetGrade}]` : ''} — Topics: ${topicList}`;
+        return `- [${s.id}] ${s.name}${s.description ? ` — ${s.description}` : ''} [linked concept IDs: ${s.conceptIds.join(', ') || 'none'}]${s.examDate ? ` (exam ${s.examDate})` : ''}${s.targetGrade ? ` [target ${s.targetGrade}]` : ''} — Topics: ${topicList}`;
       }).join('\n')
     : '(No subjects exist yet — create a subject when generating exams or syllabus structure.)';
 
   const targetLine = req.targetSubject
-    ? `Selected target subject context: [${req.targetSubject.id}] ${req.targetSubject.name}. Use this subject unless the learner asks to create a separate new subject.`
+    ? `Selected target subject context: [${req.targetSubject.id}] ${req.targetSubject.name}. Use this as the default for subject-specific work only. General concept-linking requests apply to all existing subjects; follow the learner's requested scope even when this subject is selected.`
     : 'Selected target subject context: Auto (create new subject(s) or match/update existing subjects based on the data given).';
 
   const historyBlock = req.history.length
