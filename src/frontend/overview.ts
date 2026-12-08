@@ -1,3 +1,4 @@
+import { knowledgeExtractionButton } from './knowledge.ts';
 import type { AppSnapshot } from '../core/dto.ts';
 import { el, fmtDate, fmtDateTime, fmtPct, fmtScorePct, type UiHelpers } from './dom.ts';
 
@@ -117,6 +118,7 @@ export function renderOverview(container: HTMLElement, snap: AppSnapshot, ui: Ui
   const subHead = el('div', 'eh-spread eh-panel-head');
   subHead.append(el('h3', 'eh-h3', 'Subjects, Target Grades & Coverage'));
   const subHeadBtns = el('div', 'eh-row');
+  knowledgeExtractionButton(subHeadBtns, ui, signal);
   ui.button(subHeadBtns, 'Generate with Chatbot', () => ui.navigate({ tab: 'chatbot' }), signal, { variant: 'outline' });
   ui.button(subHeadBtns, 'Manage Subjects', () => ui.navigate({ tab: 'subjects' }), signal, { variant: 'ghost' });
   subHead.append(subHeadBtns);

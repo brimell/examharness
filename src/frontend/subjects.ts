@@ -1,3 +1,4 @@
+import { knowledgeExtractionButton } from './knowledge.ts';
 import type { AppSnapshot } from '../core/dto.ts';
 import { DOCUMENT_KINDS, type GradeBoundary, type Subject, type SyllabusTopic } from '../core/types.ts';
 import { randomId } from '../core/ids.ts';
@@ -339,7 +340,10 @@ export function renderSubjects(container: HTMLElement, snap: AppSnapshot, ui: Ui
     }, { signal }),
     signal,
   );
-  kgHead.append(pickerWrap);
+  const kgActions = el('div', 'eh-row');
+  knowledgeExtractionButton(kgActions, ui, signal, subject);
+  kgActions.append(pickerWrap);
+  kgHead.append(kgActions);
   kgPanel.append(kgHead);
 
   const conceptMap = new Map(snap.graph.concepts.map(c => [c.id, c]));
