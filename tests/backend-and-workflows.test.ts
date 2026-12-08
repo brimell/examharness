@@ -582,3 +582,31 @@ it('continues coverage work without an open popup, reuses active checks and save
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+
+describe('Worker activity', () => {
+  it('returns live plugin metadata without exposing worker payloads or unrelated workers', async () => {
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'examharness-activity-'));
+    const host = createMockBackendHost(directory);
+    try {
+      activate(host.ctx);
+      const task: TaskSnapshot = {
+        id: 'activity-task', requestId: 'request', definitionId: 'examharness-mark-answer-v1',
+        status: 'running', turns: 2, activity: 'Checking rubric', input: { secret: 'solution' }, result: { secret: 'answer' },
+      };
+      host.tasks.set(task.id, task);
+      host.tasks.set('unrelated', { ...task, id: 'unrelated', definitionId: 'another-plugin' });
+      const read = () => host.handlers.get('get-worker-activity')!({}) as Record<string, unknown>[];
+      assert.deepEqual(read(), [{ id: task.id, definitionId: task.definitionId, status: 'running', turns: 2, activity: 'Checking rubric', error: undefined }]);
+      task.status = 'failed';
+      task.error = { code: 'provider', message: 'Provider unavailable' };
+      assert.equal(read()[0]!.status, 'failed');
+      assert.equal(read()[0]!.error, 'Provider unavailable');
+      assert.equal('input' in read()[0]!, false);
+      assert.equal('result' in read()[0]!, false);
+    } finally {
+      await host.deactivate();
+      fs.rmSync(directory, { recursive: true, force: true });
+    }
+  });
+});

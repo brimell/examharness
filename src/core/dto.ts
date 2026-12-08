@@ -119,3 +119,13 @@ export interface AppSnapshot {
 }
 
 export type { MarkingResult, AssessmentEvidence };
+
+/** Public worker metadata only: prompts, inputs and results stay on the backend. */
+export interface WorkerActivityView {
+  id: string;
+  definitionId: string;
+  status: import('../backend/host.ts').TaskStatus;
+  turns: number;
+  activity?: string;
+  error?: string;
+}

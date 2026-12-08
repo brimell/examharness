@@ -461,3 +461,35 @@ it('starts syllabus checks without popups and keeps them running when the page i
   await tick();
   assert.ok(!calls.includes('cancel-syllabus-coverage'));
 });
+
+it('shows live worker activity and ignores responses after the monitor closes', async () => {
+  installFakeDom();
+  const { mountWorkerActivity } = await import('../src/frontend/worker-activity.ts');
+  const body = new FakeElement('div');
+  const abort = new AbortController();
+  let resync!: () => void;
+  let stopped = false;
+  let finish!: (value: unknown) => void;
+  let calls = 0;
+  const ctx = {
+    onResync(callback: () => void) { resync = callback; return () => { stopped = true; }; },
+    async call(operation: string) {
+      assert.equal(operation, 'get-worker-activity');
+      calls++;
+      if (calls > 1) return await new Promise(resolve => { finish = resolve; });
+      return [{ id: 'worker-1', definitionId: 'examharness-mark-answer-v1', status: 'running', turns: 3, activity: 'Checking rubric' }];
+    },
+  } as unknown as FrontendContext;
+  mountWorkerActivity(body as unknown as HTMLElement, ctx, abort.signal);
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.match(body.textContent, /Worker activity \(1 active\)/);
+  assert.match(body.textContent, /Answer marking · running · 3 completed turns/);
+  assert.match(body.textContent, /Checking rubric/);
+  resync();
+  abort.abort();
+  finish([]);
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.equal(stopped, true);
+  assert.match(body.textContent, /Checking rubric/);
+  assert.equal(calls, 2);
+});

@@ -3,6 +3,7 @@ import type { AppSnapshot } from '../core/dto.ts';
 import {
   bindHandle, buttonTooltip, clear, el, errMsg, lifetime, type NavTab, type RouteState, type UiHelpers,
 } from './dom.ts';
+import { mountWorkerActivity } from './worker-activity.ts';
 import { renderOverview } from './overview.ts';
 import { renderSubjects } from './subjects.ts';
 import { renderLibrary } from './library.ts';
@@ -251,7 +252,9 @@ export function activate(ctx: FrontendContext): () => void {
       const main = el('main', 'eh-main');
       main.append(el('p', 'eh-muted', 'Loading ExamHarness…'));
 
-      root.append(nav, flash, main);
+      root.append(nav, flash);
+      mountWorkerActivity(root, ctx, mountScope.signal);
+      root.append(main);
       container.append(root);
 
       let tabScope: AbortController | null = null;

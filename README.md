@@ -126,3 +126,9 @@ See [docs/architecture.md](./docs/architecture.md) for architectural and data-fo
 ## Licence
 
 Licensed under the **GNU Affero General Public License v3.0 only (`AGPL-3.0-only`)**, matching LearnHarness and its official plugins. See [LICENSE](./LICENSE).
+
+### Watching workers
+
+Expand **Worker activity** below the ExamHarness navigation to watch chatbot, exam generation, paper extraction, marking and syllabus coverage workers. The panel refreshes every second and shows each worker’s status, completed turns, current reported activity and any error. Active workers appear first, followed by up to 20 recent finished workers retained by LearnHarness. Monitoring stops when the view closes.
+
+The LearnHarness worker API exposes activity metadata, not private model thinking or a token-by-token reasoning stream. The panel displays the activity the host provides; it may remain unchanged during a long model request.
