@@ -4,7 +4,7 @@ import { clear, el, type UiHelpers } from './dom.ts';
 const progressEvents = new EventTarget();
 export function refreshSyllabusProgress(): void { progressEvents.dispatchEvent(new Event('updated')); }
 
-/** One shared request per view; reports update bars without rebuilding/closing the modal. */
+/** One shared request per view; reports update bars without rebuilding the page. */
 export function syllabusProgressSource(ui: UiHelpers, signal: AbortSignal) {
   const listeners = new Set<(data: SyllabusProgressData | null) => void>();
   let request = 0;

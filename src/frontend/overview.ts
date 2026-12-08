@@ -1,6 +1,7 @@
 import { knowledgeExtractionButton, syllabusCoverageButton } from './knowledge.ts';
 import type { AppSnapshot } from '../core/dto.ts';
 import { mountKnowledgeProgress, progressBar, syllabusProgressSource } from './progress.ts';
+import { mountSyllabusCoverage } from './syllabus-coverage.ts';
 import { el, fmtDate, fmtDateTime, fmtPct, fmtScorePct, type UiHelpers } from './dom.ts';
 
 export function renderOverview(container: HTMLElement, snap: AppSnapshot, ui: UiHelpers, signal: AbortSignal): void {
@@ -118,6 +119,7 @@ export function renderOverview(container: HTMLElement, snap: AppSnapshot, ui: Ui
   progressBar(coverageGrid, 'Assessment coverage — all subjects', coveredTopics, totalTopics, `${coveredTopics}/${totalTopics} topics assessed with marked questions`);
   coveragePanel.append(coverageGrid);
   container.append(coveragePanel);
+  mountSyllabusCoverage(container, ui, signal);
 
   // Subjects, Target Grades, Coverage & Upcoming Dates
   const subPanel = el('section', 'eh-panel');

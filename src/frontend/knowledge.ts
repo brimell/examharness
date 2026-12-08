@@ -1,14 +1,14 @@
 import type { AppSnapshot } from '../core/dto.ts';
 import type { Subject } from '../core/types.ts';
 import type { UiHelpers } from './dom.ts';
-import { openSyllabusCoverage } from './syllabus-coverage.ts';
+import { startSyllabusCoverage } from './syllabus-coverage.ts';
 
-/** Open a structured syllabus gap report with actions to learn each element. */
+/** Start a background syllabus check; results stay inline on the page. */
 export function syllabusCoverageButton(
   parent: HTMLElement, ui: UiHelpers, signal: AbortSignal, subject?: Subject,
 ): void {
-  ui.button(parent, 'Identify syllabus elements not covered', () => {
-    openSyllabusCoverage(ui, signal, subject);
+  ui.button(parent, 'Identify syllabus elements not covered', async () => {
+    await startSyllabusCoverage(ui, signal, subject);
   }, signal, { title: subject
     ? 'Identify uncovered syllabus elements in this subject and open teaching pages to learn them.'
     : 'Identify uncovered syllabus elements across all subjects and open teaching pages to learn them.',

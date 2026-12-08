@@ -3,6 +3,7 @@ import type { AppSnapshot } from '../core/dto.ts';
 import { DOCUMENT_KINDS, type GradeBoundary, type Subject, type SyllabusTopic } from '../core/types.ts';
 import { randomId } from '../core/ids.ts';
 import { mountKnowledgeProgress, progressBar, syllabusProgressSource } from './progress.ts';
+import { mountSyllabusCoverage } from './syllabus-coverage.ts';
 import {
   bindHandle, el, errMsg, fmtDate, fmtScorePct, labeledInput, labeledSelect, labeledTextarea,
   type UiHelpers,
@@ -288,6 +289,7 @@ export function renderSubjects(container: HTMLElement, snap: AppSnapshot, ui: Ui
   progressBar(progress, 'Assessment coverage', an?.coverage.covered ?? 0, subject.topics.length, `${an?.coverage.covered ?? 0}/${subject.topics.length} topics assessed`);
   headerPanel.append(progress);
   container.append(headerPanel);
+  mountSyllabusCoverage(container, ui, signal, subject);
 
   // Two-column layout: Syllabus Topics & Knowledge Graph Concepts | Documents & Past-Paper Ingestion
   const grid = el('div', 'eh-two-col');

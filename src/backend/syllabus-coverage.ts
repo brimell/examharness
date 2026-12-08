@@ -59,8 +59,12 @@ export function registerSyllabusCoverage(ctx: BackendContext, store: Store, serv
   ctx.cleanup(ctx.handle('get-saved-syllabus-coverage', (raw: unknown) => {
     flushCompleted();
     const scope = (raw as { subjectId?: string } | null)?.subjectId || 'all';
-    const saved = readSaved()[scope];
-    return saved?.fingerprint === fingerprint(scope) ? saved.report : null;
+    const saved = readSaved();
+    const scoped = saved[scope];
+    const current = scoped?.fingerprint === fingerprint(scope) ? scoped.report : null;
+    const all = scope !== 'all' && saved.all?.fingerprint === fingerprint('all') ? saved.all.report : null;
+    if (!all || (current && current.checkedAt >= all.checkedAt)) return current;
+    return { ...all, items: all.items.filter(item => item.subjectId === scope) };
   }));
   ctx.cleanup(ctx.handle('get-syllabus-progress', (): SyllabusProgressData => {
     flushCompleted();

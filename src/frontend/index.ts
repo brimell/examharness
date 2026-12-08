@@ -429,7 +429,7 @@ export function activate(ctx: FrontendContext): () => void {
   });
 
   const stopNotif = ctx.onNotification(event => {
-    // Coverage bars consume this event directly, preserving an open report dialog.
+    // Inline reports and coverage bars consume this event without rebuilding the page.
     if (event.topic !== 'syllabus-coverage-completed') void refresh();
   });
   const stopResync = ctx.onResync(() => { void refresh(); });

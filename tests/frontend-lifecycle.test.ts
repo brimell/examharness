@@ -324,24 +324,22 @@ describe('Frontend lifecycle, 8-tab navigation and full-stack integration', () =
 
 it('renders saved syllabus gaps as individual teaching actions and retains the report when opening fails', async () => {
   installFakeDom();
-  const { openSyllabusCoverage } = await import('../src/frontend/syllabus-coverage.ts');
+  const { mountSyllabusCoverage } = await import('../src/frontend/syllabus-coverage.ts');
   const { coverageReport, syllabusElements } = await import('../src/core/syllabus-coverage.ts');
   const { createExampleFixtures } = await import('../src/core/fixtures.ts');
   const subject = createExampleFixtures(1).subject;
   const elements = syllabusElements([subject]).slice(0, 2);
   const report = coverageReport({ items: [{ elementId: elements[0]!.id, status: 'partial', reason: 'Learn the remaining mechanism.', conceptIds: ['known'] }] }, elements, new Set(['known']), [], 1);
   const body = new FakeElement('div');
-  const footer = new FakeElement('div');
   const abort = new AbortController();
-  let error = '';
   const originalFetch = globalThis.fetch;
   const ui = {
-    ctx: { call: async (operation: string) => {
+    ctx: { onNotification: () => () => {}, call: async (operation: string) => {
       if (operation === 'get-active-syllabus-coverage') return null;
       assert.equal(operation, 'get-saved-syllabus-coverage');
       return report;
     }, app: { openSession: () => assert.fail('Must not navigate when creation fails') } },
-    openModal: (_title: string, _signal: AbortSignal, build: any) => build({ body, footer, signal: abort.signal, setError: (text: string) => { error = text; } }),
+    openModal: () => assert.fail('Syllabus gaps must remain inline'),
     button: (parent: FakeElement, label: string, onClick: () => Promise<void>, _signal: AbortSignal, options: any) => {
       const button = new FakeElement('button');
       button.textContent = label;
@@ -353,9 +351,8 @@ it('renders saved syllabus gaps as individual teaching actions and retains the r
     badge: (parent: FakeElement, label: string) => parent.append(label),
   } as unknown as import('../src/frontend/dom.ts').UiHelpers;
   try {
-    openSyllabusCoverage(ui, abort.signal, subject);
+    mountSyllabusCoverage(body as unknown as HTMLElement, ui, abort.signal, subject);
     await new Promise(resolve => setTimeout(resolve, 0));
-    assert.equal(error, null);
     assert.match(body.textContent, /Partially covered/);
     assert.match(body.textContent, /Coverage unknown/);
     assert.match(body.textContent, /Learn the remaining mechanism/);
@@ -414,15 +411,16 @@ it('renders accessible coverage bars, keeps unchecked coverage distinct, and ref
   assert.equal(calls, 2);
 });
 
-it('closing coverage dialogs only stops observation, including while starting, and reopening reconnects', async () => {
+it('starts syllabus checks without popups and keeps them running when the page is left', async () => {
   installFakeDom();
-  const { openSyllabusCoverage } = await import('../src/frontend/syllabus-coverage.ts');
+  const { mountSyllabusCoverage } = await import('../src/frontend/syllabus-coverage.ts');
+  const { syllabusCoverageButton } = await import('../src/frontend/knowledge.ts');
   const calls: string[] = [];
-  const dialogs: { controller: AbortController; body: FakeElement }[] = [];
   let active = false;
   let resolveStart!: (value: { taskId: string }) => void;
+  let identify!: () => void | Promise<void>;
   const ui = {
-    ctx: { call: async (operation: string) => {
+    ctx: { onNotification: () => () => {}, call: async (operation: string) => {
       calls.push(operation);
       if (operation === 'get-active-syllabus-coverage') return active ? { taskId: 'coverage_task' } : null;
       if (operation === 'get-saved-syllabus-coverage') return null;
@@ -430,29 +428,36 @@ it('closing coverage dialogs only stops observation, including while starting, a
       if (operation === 'get-syllabus-coverage') return { status: 'running', report: null };
       throw new Error(`Unexpected operation: ${operation}`);
     } },
-    openModal: (_title: string, _signal: AbortSignal, build: any) => {
-      const controller = new AbortController();
-      const body = new FakeElement('div');
-      dialogs.push({ controller, body });
-      build({ body, footer: new FakeElement('div'), signal: controller.signal, setError() {} });
+    openModal: () => assert.fail('Identify must never open a popup'),
+    setFlash() {},
+    button: (_parent: unknown, label: string, onClick: () => void | Promise<void>) => {
+      if (label === 'Identify syllabus elements not covered') identify = onClick;
+      return { update() {}, dispose() {} };
     },
-    button: () => ({ update() {}, dispose() {} }),
   } as unknown as import('../src/frontend/dom.ts').UiHelpers;
   const tick = () => new Promise(resolve => setTimeout(resolve, 0));
-  openSyllabusCoverage(ui, new AbortController().signal);
+  const firstPage = new AbortController();
+  const body = new FakeElement('div');
+  mountSyllabusCoverage(body as unknown as HTMLElement, ui, firstPage.signal);
   await tick();
-  assert.match(dialogs[0]!.body.textContent, /continue in the background/);
-  dialogs[0]!.controller.abort();
+  assert.equal(calls.filter(operation => operation === 'start-syllabus-coverage').length, 0);
+  syllabusCoverageButton(body as unknown as HTMLElement, ui, firstPage.signal);
+  const started = identify();
+  await tick();
+  firstPage.abort();
   active = true;
   resolveStart({ taskId: 'coverage_task' });
-  await tick();
+  await started;
   assert.ok(!calls.includes('cancel-syllabus-coverage'));
 
-  openSyllabusCoverage(ui, new AbortController().signal);
+  const returnedPage = new AbortController();
+  const returnedBody = new FakeElement('div');
+  mountSyllabusCoverage(returnedBody as unknown as HTMLElement, ui, returnedPage.signal);
   await tick();
+  assert.match(returnedBody.textContent, /Checking syllabus coverage in the background/);
   assert.equal(calls.filter(operation => operation === 'start-syllabus-coverage').length, 1);
   assert.equal(calls.filter(operation => operation === 'get-syllabus-coverage').length, 1);
-  dialogs[1]!.controller.abort();
+  returnedPage.abort();
   await tick();
   assert.ok(!calls.includes('cancel-syllabus-coverage'));
 });

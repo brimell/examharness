@@ -1,6 +1,6 @@
 import type { Subject } from '../core/types.ts';
 import { summariseSyllabusCoverage, type SyllabusCoverageItem, type SyllabusCoverageReport } from '../core/syllabus-coverage.ts';
-import { clear, el, errMsg, type UiHelpers } from './dom.ts';
+import { clear, el, errMsg, lifetime, type UiHelpers } from './dom.ts';
 import { knowledgeProgress, refreshSyllabusProgress } from './progress.ts';
 
 /** Use the host's native chat creation and same-tab opening-prompt handoff. */
@@ -69,56 +69,80 @@ function renderReport(body: HTMLElement, report: SyllabusCoverageReport, ui: UiH
   }
 }
 
-export function openSyllabusCoverage(ui: UiHelpers, parentSignal: AbortSignal, subject?: Subject): void {
-  ui.openModal(subject ? `Syllabus gaps — ${subject.name}` : 'Syllabus gaps — all subjects', parentSignal, ({ body, footer, signal, setError }) => {
-    let taskId: string | null = null;
-    let running = false;
-    const run = async (useSaved = false) => {
-      if (running) return;
-      running = true;
-      setError(null);
-      clear(body);
-      const status = el('p', 'eh-muted', 'Checking syllabus topics and learning objectives against your knowledge evidence…');
+const coverageEvents = new EventTarget();
+
+/** Start/reuse background work without opening a dialog or changing the route. */
+export async function startSyllabusCoverage(ui: UiHelpers, signal: AbortSignal, subject?: Subject): Promise<void> {
+  await ui.ctx.call('start-syllabus-coverage', { subjectId: subject?.id ?? null });
+  coverageEvents.dispatchEvent(new Event('updated'));
+  if (!signal.aborted) ui.setFlash('Syllabus coverage check started. Results appear under Syllabus gaps on Overview or the subject page.');
+}
+
+/** Keep saved reports and running-check status on the page; navigation only ends observation. */
+export function mountSyllabusCoverage(parent: HTMLElement, ui: UiHelpers, signal: AbortSignal, subject?: Subject): void {
+  const section = el('section', 'eh-panel eh-stack-sm');
+  section.append(el('h3', 'eh-h3', 'Syllabus gaps'));
+  const status = el('p', 'eh-muted', 'Loading syllabus coverage…');
+  status.setAttribute('role', 'status');
+  const body = el('div', 'eh-stack-sm');
+  section.append(status, body);
+  parent.append(section);
+  let version = 0;
+  let reportScope: AbortController | null = null;
+  const render = (report: SyllabusCoverageReport) => {
+    reportScope?.abort();
+    reportScope = lifetime(signal);
+    renderReport(body, report, ui, reportScope.signal);
+  };
+  const load = async () => {
+    const current = ++version;
+    const alive = () => !signal.aborted && current === version;
+    try {
+      const [active, saved] = await Promise.all([
+        ui.ctx.call<{ taskId: string } | null>('get-active-syllabus-coverage', { subjectId: subject?.id ?? null }),
+        ui.ctx.call<SyllabusCoverageReport | null>('get-saved-syllabus-coverage', { subjectId: subject?.id ?? null }),
+      ]);
+      if (!alive()) return;
       status.setAttribute('role', 'status');
-      body.append(status);
-      body.append(el('p', 'eh-muted', 'You can close this window. The check will continue in the background; reopen it to view progress or results.'));
-      try {
-        const active = await ui.ctx.call<{ taskId: string } | null>('get-active-syllabus-coverage', { subjectId: subject?.id ?? null });
-        if (signal.aborted) return;
-        if (useSaved && !active) {
-          const saved = await ui.ctx.call<SyllabusCoverageReport | null>('get-saved-syllabus-coverage', { subjectId: subject?.id ?? null });
-          if (signal.aborted) return;
-          if (saved) {
-            renderReport(body, saved, ui, signal);
-            return;
-          }
+      if (saved) render(saved);
+      else { reportScope?.abort(); clear(body); }
+      if (!active) {
+        status.textContent = saved ? '' : 'Use “Identify syllabus elements not covered” to check your syllabus.';
+        return;
+      }
+      status.textContent = 'Checking syllabus coverage in the background. You can continue using the app.';
+      while (alive()) {
+        const result = await ui.ctx.call<{ status: string; error?: string; report: SyllabusCoverageReport | null }>('get-syllabus-coverage', active);
+        if (!alive()) return;
+        if (result.status === 'succeeded' && result.report) {
+          status.textContent = '';
+          refreshSyllabusProgress();
+          render(result.report);
+          return;
         }
-        const started = active ?? await ui.ctx.call<{ taskId: string }>('start-syllabus-coverage', { subjectId: subject?.id ?? null });
-        taskId = started.taskId;
-        if (signal.aborted) return;
-        while (!signal.aborted) {
-          const result = await ui.ctx.call<{ status: string; error?: string; report: SyllabusCoverageReport | null }>('get-syllabus-coverage', { taskId });
-          if (signal.aborted) return;
-          if (result.status === 'succeeded' && result.report) {
-            refreshSyllabusProgress();
-            renderReport(body, result.report, ui, signal);
-            return;
-          }
-          if (['failed', 'cancelled', 'interrupted'].includes(result.status)) throw new Error(result.error ?? `Coverage analysis ${result.status}. Run the check again to retry.`);
-          await new Promise<void>(resolve => {
-            const finish = () => { clearTimeout(timer); signal.removeEventListener('abort', finish); resolve(); };
-            const timer = setTimeout(finish, 750);
-            signal.addEventListener('abort', finish, { once: true });
-          });
-        }
-      } catch (err) {
-        if (!signal.aborted) {
-          status.textContent = 'The syllabus coverage check could not be completed.';
-          setError(errMsg(err));
-        }
-      } finally { running = false; }
-    };
-    ui.button(footer, 'Check again', run, signal, { title: 'Refresh the structured syllabus coverage report using current knowledge evidence.' });
-    void run(true);
+        if (['failed', 'cancelled', 'interrupted'].includes(result.status)) throw new Error(result.error ?? `Coverage analysis ${result.status}. Click Identify syllabus elements not covered to retry.`);
+        await new Promise<void>(resolve => {
+          const finish = () => { clearTimeout(timer); signal.removeEventListener('abort', finish); resolve(); };
+          const timer = setTimeout(finish, 750);
+          signal.addEventListener('abort', finish, { once: true });
+        });
+      }
+    } catch (err) {
+      if (alive()) {
+        status.textContent = errMsg(err);
+        status.setAttribute('role', 'alert');
+      }
+    }
+  };
+  const update = () => { void load(); };
+  coverageEvents.addEventListener('updated', update);
+  const stopNotifications = ui.ctx.onNotification(event => {
+    if (event.topic === 'syllabus-coverage-completed') update();
   });
+  signal.addEventListener('abort', () => {
+    coverageEvents.removeEventListener('updated', update);
+    stopNotifications();
+    reportScope?.abort();
+  }, { once: true });
+  update();
 }

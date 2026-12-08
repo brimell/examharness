@@ -534,6 +534,8 @@ describe('Structured syllabus coverage workflow', () => {
       const combinedProgress = await call<import('../src/core/syllabus-coverage.ts').SyllabusProgressData>('get-syllabus-progress');
       assert.equal(combinedProgress.overall.covered, combinedProgress.overall.total);
       assert.ok(Object.values(combinedProgress.subjects).every(subject => subject.covered === subject.total));
+      const subjectReport = await call<import('../src/core/syllabus-coverage.ts').SyllabusCoverageReport>('get-saved-syllabus-coverage', { subjectId: original.id });
+      assert.ok(subjectReport.items.every(item => item.subjectId === original.id && item.status === 'covered'));
       await assert.rejects(call('start-syllabus-coverage', { subjectId: 'nonexistent' }), /No subjects/);
       await assert.rejects(call('get-syllabus-coverage', { taskId: 'some-other-task' }), /not found/);
       await call('save-subject', { ...original, name: 'Updated syllabus' });
