@@ -451,11 +451,13 @@ describe('Embedded chatbot generation', () => {
       await assert.rejects(service.sendChatMessage({ text: ' ' }), /Type instructions/);
       const sent = await service.sendChatMessage({
         text: 'Create a Computer Systems subject and an exam from these notes.',
+        subjectId: 'obsolete-selected-subject',
         attachments: [{ name: 'Notes.md', kind: 'other', markdown: 'Caches exploit locality.' }],
       });
       const task = [...host.tasks.values()].at(-1)!;
       assert.equal(task.definitionId, 'examharness-chat-builder-v1');
       assert.equal(sent.state.chatMessages.at(-1)!.status, 'running');
+      assert.ok(sent.state.chatMessages.every(message => message.subjectId === null));
       service.loadExampleFixtures();
       await host.completeTask(task.id, {
         reply: 'Created your revision material.',

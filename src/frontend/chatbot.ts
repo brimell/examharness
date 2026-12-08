@@ -48,9 +48,6 @@ export function renderChatbot(
   draft: ChatbotDraft,
 ): { trySyncChatbot(next: AppSnapshot): boolean } {
   let snap = initialSnap;
-  const selectedSubjectId: string = snap.subjects.some(s => s.id === ui.route.subjectId)
-    ? (ui.route.subjectId ?? '')
-    : '';
   const queuedAttachments = draft.attachments;
   let convertingFiles = false;
 
@@ -199,7 +196,6 @@ export function renderChatbot(
     }));
     const res = await ui.mutate<{ state: AppSnapshot; messageId: string }>('send-chat-message', {
       text,
-      subjectId: selectedSubjectId || null,
       includeSubjectDocuments: true,
       saveAttachmentsAsDocuments: true,
       attachments: attachmentsPayload,
@@ -279,10 +275,6 @@ export function renderChatbot(
       el('strong', undefined, isUser ? 'You' : 'ExamHarness Chatbot'),
       el('span', 'eh-muted', fmtDateTime(msg.createdAt)),
     );
-    if (msg.subjectId) {
-      const subName = snap.subjects.find(s => s.id === msg.subjectId)?.name;
-      if (subName) ui.badge(who, subName, ts);
-    }
     if (!isUser && msg.status !== 'succeeded') {
       const statusLabel = msg.status === 'running' || msg.status === 'queued'
         ? (msg.activity ? `Generating (${msg.activity})` : 'Generating…')

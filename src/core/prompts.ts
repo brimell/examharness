@@ -75,7 +75,7 @@ Your role is to turn the data, syllabus outlines, lecture notes, documents, topi
 
 Rules:
 - Read the learner's latest message, attached/grounded documents, existing subjects, and LearnHarness knowledge-graph propositions carefully.
-- The learner's requested scope takes precedence over the selected subject and conversation history. For a general request to associate/link knowledge-graph concepts without naming or explicitly referring to a particular subject, inspect ALL existing subjects and update every subject with relevant matches. A selected subject is context, not a restriction. For requests explicitly targeting one or more subjects, update only those subjects. Report which subjects were linked and which had no suitable matches.
+- All requests apply generally across the workspace unless the learner explicitly names or refers to particular subjects in the latest message. There is no selected or default subject. Conversation history must not silently narrow a general request. For requests explicitly targeting one or more subjects, update only those subjects. For general concept-linking requests, inspect ALL existing subjects and report which subjects were linked and which had no suitable matches.
 - Decide what to generate based on the learner's request and the data provided:
   1. Creating or updating subjects (populate \`subjects\`):
      - Extract a clear subject \`name\`, \`description\`, \`assessmentStructure\`, optional \`examDate\` (YYYY-MM-DD only when known), optional \`targetGrade\`, optional \`gradeBoundaries\` (distinct grades and distinct minPercent thresholds 0–100), and well-organised syllabus \`topics\` with relative \`weight\` and \`learningObjectives\`.
@@ -100,7 +100,6 @@ Finish by calling submit_result with \`{ reply, subjects, exams }\`. Plain final
 
 export interface ChatBuilderPromptRequest {
   userText: string;
-  targetSubject: Subject | null;
   existingSubjects: Subject[];
   defaultQuestionCount: number;
   defaultDurationMinutes: number;
@@ -122,16 +121,12 @@ export function chatBuilderPrompt(req: ChatBuilderPromptRequest): string {
       }).join('\n')
     : '(No subjects exist yet — create a subject when generating exams or syllabus structure.)';
 
-  const targetLine = req.targetSubject
-    ? `Selected target subject context: [${req.targetSubject.id}] ${req.targetSubject.name}. Use this as the default for subject-specific work only. General concept-linking requests apply to all existing subjects; follow the learner's requested scope even when this subject is selected.`
-    : 'Selected target subject context: Auto (create new subject(s) or match/update existing subjects based on the data given).';
-
   const historyBlock = req.history.length
     ? `Recent conversation context:\n${untrusted('chat_history', req.history.map(h => `${h.role.toUpperCase()}: ${h.text.slice(0, 2500)}`).join('\n\n'))}`
     : '';
 
   const lines = [
-    targetLine,
+    'Scope: workspace-wide unless the latest learner message explicitly specifies particular subjects.',
     `Workspace defaults (use when learner does not specify counts/durations): defaultQuestionCount=${req.defaultQuestionCount}, defaultDurationMinutes=${req.defaultDurationMinutes}${req.defaultTargetGrade ? `, defaultTargetGrade=${req.defaultTargetGrade}` : ''}.`,
     req.hasActiveExamAttempt ? 'Integrity guard: An examination attempt is currently in progress. Never reveal solutions or rubrics of any existing examination.' : '',
     `Existing subjects in workspace:\n${existingSummary}`,

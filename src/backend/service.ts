@@ -503,8 +503,7 @@ export function createExamHarnessService(ctx: BackendContext, store: Store, cloc
           const requestedExistingId = optStr(rawSub.existingSubjectId).trim();
           const existing = (requestedExistingId ? s.subjects.find(x => x.id === requestedExistingId) : undefined)
             ?? (rawSub.action === 'update'
-              ? (s.subjects.find(x => x.name.trim().toLowerCase() === name.toLowerCase())
-                 ?? (msg.subjectId ? s.subjects.find(x => x.id === msg.subjectId) : undefined))
+              ? s.subjects.find(x => x.name.trim().toLowerCase() === name.toLowerCase())
               : undefined);
 
           const examDateRaw = optStr(rawSub.examDate).trim();
@@ -597,11 +596,6 @@ export function createExamHarnessService(ctx: BackendContext, store: Store, cloc
             if (fromExisting) return fromExisting;
           }
           if (turnSubjects[0]) return turnSubjects[0];
-          if (msg.subjectId) {
-            const selected = s.subjects.find(x => x.id === msg.subjectId);
-            if (selected) return selected;
-          }
-          if (s.subjects[0] && !subjectNameHint) return s.subjects[0];
           const autoCreated: Subject = {
             id: randomUUID(),
             name: subjectNameHint || fallbackTitle || 'Generated Subject',
@@ -625,8 +619,7 @@ export function createExamHarnessService(ctx: BackendContext, store: Store, cloc
         // 2. Persist attached source documents onto the primary target/created subject when enabled
         const docIdBySubject = new Map<string, string>();
         if (saveAttachments && pendingAttachments.length > 0) {
-          let docTarget: Subject | undefined = turnSubjects[0]
-            ?? (msg.subjectId ? s.subjects.find(x => x.id === msg.subjectId) : undefined);
+          let docTarget: Subject | undefined = turnSubjects[0];
           if (!docTarget && (parsed.exams?.length ?? 0) > 0) {
             const firstEx = parsed.exams![0]!;
             docTarget = resolveExamTargetSubject(optStr(firstEx.subjectId).trim(), optStr(firstEx.subjectName).trim(), optStr(firstEx.title).trim());
@@ -1754,22 +1747,17 @@ export function createExamHarnessService(ctx: BackendContext, store: Store, cloc
       fail('Type instructions or paste/attach data before sending.');
     }
 
-    const s0 = store.get();
-    const subjectId = typeof input.subjectId === 'string' && input.subjectId.trim()
-      ? (s0.subjects.some(sub => sub.id === input.subjectId) ? input.subjectId.trim() : fail('Selected target subject was not found.'))
-      : null;
     const includeSubjectDocs = input.includeSubjectDocuments !== false;
     const saveAttachmentsAsDocuments = input.saveAttachmentsAsDocuments !== false;
 
     const resolved = await resolveModel();
     const sNow = store.get();
-    const targetSubject = subjectId ? (sNow.subjects.find(sub => sub.id === subjectId) ?? null) : null;
     const graph = safeGraph();
     const concepts = graph.propositions
       .slice(0, 80)
       .map(p => ({ id: p.id, name: p.name, statement: p.statement }));
 
-    // Gather bounded grounding documents (attached documents first, then existing target-subject documents)
+    // Gather bounded grounding documents (attached documents first, then documents across all subjects)
     let budget = MAX_PROMPT_DOC_CHARS;
     const attachedDocsForPrompt: { name: string; kind: string; markdown: string }[] = [];
     for (const att of attachments) {
@@ -1780,18 +1768,16 @@ export function createExamHarnessService(ctx: BackendContext, store: Store, cloc
     }
 
     const subjectDocsForPrompt: { name: string; kind: string; markdown: string }[] = [];
-    if (includeSubjectDocs && targetSubject) {
-      const activeExamInSub = hasActiveExamAttempt(targetSubject.id);
-      for (const docId of targetSubject.documentIds) {
+    if (includeSubjectDocs) {
+      for (const meta of sNow.documents) {
         if (budget <= 0) break;
-        const meta = sNow.documents.find(d => d.id === docId && d.subjectId === targetSubject.id);
-        if (!meta) continue;
-        if (meta.kind === 'mark-scheme' && activeExamInSub) continue;
+        if (meta.kind === 'mark-scheme' && hasActiveExamAttempt(meta.subjectId)) continue;
         const md = store.readDocument(meta.id);
         if (!md) continue;
         const slice = md.slice(0, Math.min(10_000, budget));
         budget -= slice.length;
-        subjectDocsForPrompt.push({ name: meta.name, kind: meta.kind, markdown: slice });
+        const subjectName = sNow.subjects.find(sub => sub.id === meta.subjectId)?.name ?? meta.subjectId;
+        subjectDocsForPrompt.push({ name: `${subjectName}: ${meta.name}`, kind: meta.kind, markdown: slice });
       }
     }
 
@@ -1802,7 +1788,6 @@ export function createExamHarnessService(ctx: BackendContext, store: Store, cloc
 
     const prompt = chatBuilderPrompt({
       userText: text,
-      targetSubject,
       existingSubjects: sNow.subjects,
       defaultQuestionCount: sNow.settings.defaultQuestionCount,
       defaultDurationMinutes: sNow.settings.defaultDurationMinutes,
@@ -1830,7 +1815,7 @@ export function createExamHarnessService(ctx: BackendContext, store: Store, cloc
         role: 'user',
         text,
         createdAt: now,
-        subjectId,
+        subjectId: null,
         attachments: attachmentSummaries,
         status: 'succeeded',
         requestId: null,
@@ -1846,7 +1831,7 @@ export function createExamHarnessService(ctx: BackendContext, store: Store, cloc
         role: 'assistant',
         text: '',
         createdAt: now + 1,
-        subjectId,
+        subjectId: null,
         attachments: [],
         ...(attachments.length ? { pendingAttachments: attachments, saveAttachmentsAsDocuments } : {}),
         status: 'queued',
@@ -1866,7 +1851,7 @@ export function createExamHarnessService(ctx: BackendContext, store: Store, cloc
 
     const task = ctx.workers.start(WORKER_CHAT_BUILDER, {
       requestId,
-      input: { messageId, subjectId },
+      input: { messageId },
       prompt,
       model: resolved.spec,
       purpose: 'user',
