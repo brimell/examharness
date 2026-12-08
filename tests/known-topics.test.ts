@@ -60,18 +60,22 @@ it('expands saved selected topic objectives and course materials before native e
   subject.topics[0]!.alreadyKnown = true;
   const handlers = new Map<string, (input: unknown) => unknown>();
   let prompt = '';
+  let starts = 0;
+  let savedInput: unknown;
+  let reuse = false;
   const ctx = {
     signal: new AbortController().signal,
     cleanup() {},
     handle(name: string, handler: (input: unknown) => unknown) { handlers.set(name, handler); return () => {}; },
     workers: {
+      list() { return reuse ? [{ definitionId: 'examharness-known-concepts-v1', status: 'succeeded', input: savedInput, result: { concepts: [{ name: 'Cached', statement: 'A reused fact.' }] } }] : []; },
       register(definition: { instructions: string }) {
         assert.ok(definition.instructions.includes('calling submit_result'));
         assert.ok(definition.instructions.includes('Plain final text is not task completion'));
         assert.ok(!definition.instructions.includes('Do not use tools'));
         return () => {};
       },
-      start(_id: string, options: { prompt: string }) { prompt = options.prompt; return { id: 'task' }; },
+      start(_id: string, options: { prompt: string; input: unknown }) { starts++; savedInput = options.input; prompt = options.prompt; return { id: 'task' }; },
       async wait() {},
       get() { return { status: 'succeeded', result: { concepts: [
         { name: 'Definition', statement: 'A precise definition.' },
@@ -91,6 +95,10 @@ it('expands saved selected topic objectives and course materials before native e
   assert.ok(result.markdown.includes('A distinct mechanism.'));
   assert.ok(prompt.includes('Relevant course facts.'));
   for (const objective of subject.topics[0]!.learningObjectives) assert.ok(prompt.includes(objective));
+  reuse = true;
+  const cached = await handlers.get('prepare-known-topic')!({ subjectId: subject.id, topicId: subject.topics[0]!.id }) as { markdown: string };
+  assert.ok(cached.markdown.includes('A reused fact.'));
+  assert.equal(starts, 1);
   subject.topics[0]!.alreadyKnown = false;
   await assert.rejects(async () => handlers.get('prepare-known-topic')!({ subjectId: subject.id, topicId: subject.topics[0]!.id }), /already-known/);
 });

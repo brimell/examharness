@@ -1,11 +1,12 @@
 import type { Subject, SyllabusTopic } from '../core/types.ts';
 
 /** Use the host's extractor/auditor/merger rather than writing graph ledgers. */
-export async function importKnownTopics(subject: Subject, topics: SyllabusTopic[], signal: AbortSignal, prepare: (topic: SyllabusTopic) => Promise<{ markdown: string }>): Promise<void> {
+export async function importKnownTopics(subject: Subject, topics: SyllabusTopic[], signal: AbortSignal, prepare: (topic: SyllabusTopic) => Promise<{ markdown: string }>, onProgress?: (message: string) => void): Promise<void> {
   const added = topics.filter(topic => topic.alreadyKnown);
   if (!added.length) return;
   const form = new FormData();
-  for (const topic of added) {
+  for (const [index, topic] of added.entries()) {
+    onProgress?.(`Preparing concepts ${index + 1}/${added.length}: ${topic.name}`);
     const prepared = await prepare(topic);
     if (!prepared.markdown?.trim()) throw new Error(`No concepts were prepared for ${topic.name}.`);
     const text = `# ${subject.name}: ${topic.name}\n\n${prepared.markdown}`;
@@ -14,6 +15,7 @@ export async function importKnownTopics(subject: Subject, topics: SyllabusTopic[
     const filename = `${readable(subject.name)} — ${readable(topic.name)}.md`;
     form.append('files', new File([text], filename, { type: 'text/markdown' }));
   }
+  onProgress?.(`Importing ${added.length} prepared topics into the graph; checking existing concepts…`);
   const response = await fetch('/api/graph/import', { method: 'POST', body: form, signal });
   if (!response.ok) throw new Error(`Could not add known topics to the knowledge graph (${response.status}). Please try again.`);
   const data: unknown = await response.json();

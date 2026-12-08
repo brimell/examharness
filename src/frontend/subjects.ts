@@ -310,7 +310,9 @@ export function renderSubjects(container: HTMLElement, snap: AppSnapshot, ui: Ui
     ui.button(graphActions, 'Add already known concepts to the graph', async () => {
       ui.setFlash('Adding already known concepts to the knowledge graph…');
       try {
-        await importKnownTopics(subject, subject.topics, signal, topic => ui.ctx.call<{ markdown: string }>('prepare-known-topic', { subjectId: subject.id, topicId: topic.id }));
+        await importKnownTopics(subject, subject.topics, ui.ctx.signal, topic => ui.ctx.call<{ markdown: string }>('prepare-known-topic', { subjectId: subject.id, topicId: topic.id }), message => {
+          if (!signal.aborted) ui.setFlash(message);
+        });
         if (!signal.aborted) ui.setFlash('Already known concepts added to the knowledge graph.');
       } catch (error) {
         if (!signal.aborted) ui.setFlash(errMsg(error), 'error');

@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { BackendContext } from './host.ts';
 import type { Store } from './store.ts';
 import type { ExamHarnessService } from './service.ts';
@@ -27,9 +27,20 @@ export function registerKnownConcepts(ctx: BackendContext, store: Store, service
     const documents = store.get().documents.filter(doc => doc.subjectId === subject.id).map(doc => ({
       title: doc.name, text: (store.readDocument(doc.id) ?? '').slice(0, 24000),
     })).slice(0, 12);
+    const fingerprint = createHash('sha256').update(JSON.stringify({ subject: subject.name, topic, documents })).digest('hex');
+    const cached = ctx.workers.list().find(task => {
+      const input = task.input as { fingerprint?: string } | null;
+      return task.definitionId === WORKER_KNOWN_CONCEPTS && task.status === 'succeeded' && input?.fingerprint === fingerprint;
+    });
+    const markdown = (result: unknown) => {
+      const value = result as { concepts?: { name: string; statement: string }[] } | undefined;
+      if (!value?.concepts?.length || value.concepts.some(concept => !concept.name?.trim() || !concept.statement?.trim())) throw new Error('No substantive concepts returned.');
+      return { markdown: value.concepts.map(concept => `## ${concept.name}\n\n${concept.statement}`).join('\n\n') };
+    };
+    if (cached) return markdown(cached.result);
     const model = await service.resolveModel();
     const task = ctx.workers.start(WORKER_KNOWN_CONCEPTS, {
-      requestId: randomUUID(), input: { subjectId: subject.id, topicId: topic.id }, model: model.spec, purpose: 'user',
+      requestId: randomUUID(), input: { subjectId: subject.id, topicId: topic.id, fingerprint }, model: model.spec, purpose: 'user',
       prompt: `Produce the substantive concepts entailed by this syllabus topic, covering EVERY learning objective and every distinct definition, mechanism, rule, relationship, and directly required prerequisite within its scope. A topic heading or an assertion that the learner knows a topic is NOT a concept. Each statement must express an actual self-contained fact, with a short readable concept name. Expand objective verbs such as explain/understand into the underlying facts. Use supplied course materials where relevant and established subject knowledge; avoid speculative details and unrelated extensions. Do not invent course-specific facts. Do not omit concepts merely because they might already exist: the host's semantic auditor will reuse existing nodes. This is self-reported knowledge, not verified assessment evidence.\n\n${JSON.stringify({ subject: subject.name, topic, documents })}`,
     });
     tasks.add(task.id);
@@ -37,9 +48,7 @@ export function registerKnownConcepts(ctx: BackendContext, store: Store, service
       await ctx.workers.wait(task.id, ctx.signal);
       const completed = ctx.workers.get(task.id);
       if (completed.status !== 'succeeded') throw new Error(completed.error?.message ?? 'Concept expansion failed.');
-      const result = completed.result as { concepts?: { name: string; statement: string }[] } | undefined;
-      if (!result?.concepts?.length || result.concepts.some(concept => !concept.name?.trim() || !concept.statement?.trim())) throw new Error('No substantive concepts returned.');
-      return { markdown: result.concepts.map(concept => `## ${concept.name}\n\n${concept.statement}`).join('\n\n') };
+      return markdown(completed.result);
     } finally { tasks.delete(task.id); }
   }));
 }
