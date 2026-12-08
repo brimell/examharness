@@ -306,6 +306,17 @@ export function renderSubjects(container: HTMLElement, snap: AppSnapshot, ui: Ui
   if (!subject.topics.length) {
     syllabusPanel.append(el('p', 'eh-muted', 'No syllabus topics defined yet. Add topics and weightings to track syllabus coverage and topic mastery.'));
   } else {
+    const graphActions = el('div', 'eh-row');
+    ui.button(graphActions, 'Add already known concepts to the graph', async () => {
+      ui.setFlash('Adding already known concepts to the knowledge graph…');
+      try {
+        await importKnownTopics(subject, subject.topics, signal);
+        if (!signal.aborted) ui.setFlash('Already known concepts added to the knowledge graph.');
+      } catch (error) {
+        if (!signal.aborted) ui.setFlash(errMsg(error), 'error');
+      }
+    }, signal, { disabled: !subject.topics.some(topic => topic.alreadyKnown), title: 'Add concepts from all topics marked Already known to the knowledge graph.' });
+    syllabusPanel.append(graphActions);
     const totalW = subject.topics.reduce((n, t) => n + Math.max(0, t.weight), 0);
     const tbl = el('table', 'eh-table');
     const thead = el('thead');
@@ -329,17 +340,7 @@ export function renderSubjects(container: HTMLElement, snap: AppSnapshot, ui: Ui
     const topicCheckboxes: HTMLInputElement[] = [];
     const saveKnown = async (topics: Subject['topics']) => {
       for (const checkbox of [selectAll, ...topicCheckboxes]) checkbox.disabled = true;
-      let saved = false;
-      try {
-        if (topics.some(topic => topic.alreadyKnown && !subject.topics.find(previous => previous.id === topic.id)?.alreadyKnown)) {
-          ui.setFlash('Adding known topics to the knowledge graph…');
-        }
-        await importKnownTopics(subject, topics, signal);
-        if (signal.aborted) return;
-        saved = Boolean(await ui.mutate('save-subject', { ...subject, topics }, signal));
-      } catch (error) {
-        if (!signal.aborted) ui.setFlash(errMsg(error), 'error');
-      }
+      const saved = await ui.mutate('save-subject', { ...subject, topics }, signal);
       if (!saved && !signal.aborted) {
         resetSelectAll();
         topicCheckboxes.forEach((checkbox, index) => {

@@ -3,23 +3,23 @@ import assert from 'node:assert/strict';
 import { createExampleFixtures } from '../src/core/fixtures.ts';
 import { importKnownTopics } from '../src/frontend/known-topics.ts';
 
-it('imports newly known topics together with stable sources and preserves source content', async () => {
+it('imports all selected known topics together with stable sources and preserves source content', async () => {
   const subject = createExampleFixtures(1).subject;
   subject.topics.forEach(topic => { topic.alreadyKnown = false; });
   subject.topics[0]!.alreadyKnown = true;
-  const topics = subject.topics.map(topic => ({ ...topic, alreadyKnown: true }));
+  const topics = subject.topics.map((topic, index) => ({ ...topic, alreadyKnown: index === 0 }));
   const original = globalThis.fetch;
   const filenames: string[][] = [];
   globalThis.fetch = async (url, options) => {
     assert.equal(url, '/api/graph/import');
     assert.equal(options?.method, 'POST');
     const files = (options!.body as FormData).getAll('files') as File[];
-    assert.equal(files.length, topics.length - 1);
+    assert.equal(files.length, 1);
     filenames.push(files.map(file => file.name));
     const text = await files[0]!.text();
-    assert.ok(text.includes(topics[1]!.name));
+    assert.ok(text.includes(topics[0]!.name));
     assert.ok(text.includes('self-reported knowledge'));
-    for (const objective of topics[1]!.learningObjectives) assert.ok(text.includes(objective));
+    for (const objective of topics[0]!.learningObjectives) assert.ok(text.includes(objective));
     return Response.json({ results: files.map(() => ({ ok: true })) });
   };
   try {

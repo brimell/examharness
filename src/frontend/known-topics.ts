@@ -2,7 +2,7 @@ import type { Subject, SyllabusTopic } from '../core/types.ts';
 
 /** Use the host's extractor/auditor/merger rather than writing graph ledgers. */
 export async function importKnownTopics(subject: Subject, topics: SyllabusTopic[], signal: AbortSignal): Promise<void> {
-  const added = topics.filter(topic => topic.alreadyKnown && !subject.topics.find(previous => previous.id === topic.id)?.alreadyKnown);
+  const added = topics.filter(topic => topic.alreadyKnown);
   if (!added.length) return;
   const form = new FormData();
   for (const topic of added) {
