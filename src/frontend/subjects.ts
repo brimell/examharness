@@ -344,7 +344,7 @@ export function renderSubjects(container: HTMLElement, snap: AppSnapshot, ui: Ui
 
   const conceptMap = new Map(snap.graph.concepts.map(c => [c.id, c]));
   if (!subject.conceptIds.length) {
-    kgPanel.append(el('p', 'eh-muted', 'Link propositions from your LearnHarness knowledge graph to ground AI-generated examinations, track concept-level mastery, and detect foundational prerequisite gaps.'));
+    kgPanel.append(el('p', 'eh-muted', 'The chatbot automatically links relevant concepts from your LearnHarness knowledge graph when creating or updating a subject. Ask it to link concepts for this subject, or use the picker to adjust links.'));
   } else {
     const list = el('div', 'eh-stack-sm');
     for (const cid of subject.conceptIds) {

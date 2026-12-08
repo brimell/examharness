@@ -534,6 +534,11 @@ export function createExamHarnessService(ctx: BackendContext, store: Store, cloc
               };
             });
 
+          // Topic links also belong in the subject’s associated-concepts list.
+          for (const id of new Set((topics.length ? topics : existing?.topics ?? []).flatMap(t => t.conceptIds))) {
+            if (knownConcepts.has(id) && !conceptIds.includes(id)) conceptIds.push(id);
+          }
+
           let boundaries: GradeBoundary[] = existing ? structuredClone(existing.gradeBoundaries) : structuredClone(DEFAULT_BOUNDARIES) as GradeBoundary[];
           if (Array.isArray(rawSub.gradeBoundaries) && rawSub.gradeBoundaries.length > 0) {
             const candidate = rawSub.gradeBoundaries.map(b => ({

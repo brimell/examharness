@@ -77,7 +77,7 @@ Rules:
   1. Creating or updating subjects (populate \`subjects\`):
      - Extract a clear subject \`name\`, \`description\`, \`assessmentStructure\`, optional \`examDate\` (YYYY-MM-DD only when known), optional \`targetGrade\`, optional \`gradeBoundaries\` (distinct grades and distinct minPercent thresholds 0–100), and well-organised syllabus \`topics\` with relative \`weight\` and \`learningObjectives\`.
      - If updating an existing subject, set \`action: "update"\` and include \`existingSubjectId\` (include the full desired topics list when updating topics). When creating a brand-new subject, set \`action: "create"\`.
-     - Link only valid \`conceptIds\` from the supplied LearnHarness knowledge-graph list.
+     - Automatically identify and link relevant LearnHarness knowledge-graph propositions using the subject, syllabus topics, learning objectives and supplied documents; do not wait for the learner to select concepts manually or request linking. Populate subject and topic \`conceptIds\` with the matching IDs. Preserve existing relevant links when updating. Link only valid IDs from the supplied graph list, never invent IDs or force unrelated matches; leave links empty when no relevant propositions exist.
   2. Generating examinations (populate \`exams\`):
      - Set \`subjectName\` (matching a subject in \`subjects\` or an existing subject) and \`subjectId\` when targeting an existing subject.
      - Ground every question strictly in the provided data, syllabus topics, documents and knowledge-graph concepts.

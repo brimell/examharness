@@ -419,6 +419,29 @@ describe('Backend workflows, persistence, hybrid marking, versioning & agent gua
 });
 
 
+describe('Automatic concept linking through agent tools', () => {
+  it('exposes graph propositions and includes valid topic links in the subject', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'examharness-links-'));
+    const host = createMockBackendHost(dir);
+    try {
+      activate(host.ctx);
+      const tools = host.getTools();
+      const graph = await tools.find(t => t.name === 'examharness_list_concepts')!.execute('list', {});
+      assert.match(JSON.stringify(graph), /Spatial and temporal locality/);
+      await tools.find(t => t.name === 'examharness_save_subject')!.execute('save', {
+        name: 'Caches',
+        topics: [{ name: 'Locality', conceptIds: ['n_cache', 'unknown', 'n_cache'] }],
+      });
+      const snap = await host.handlers.get('get-state')!({}) as AppSnapshot;
+      assert.deepEqual(snap.subjects[0]!.conceptIds, ['n_cache']);
+      assert.deepEqual(snap.subjects[0]!.topics[0]!.conceptIds, ['n_cache']);
+    } finally {
+      await host.deactivate();
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
 describe('Embedded chatbot generation', () => {
   it('creates subjects and exams with attached grounding, persists history, and handles cancellation and failures', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'examharness-chat-'));
@@ -436,13 +459,16 @@ describe('Embedded chatbot generation', () => {
       service.loadExampleFixtures();
       await host.completeTask(task.id, {
         reply: 'Created your revision material.',
-        subjects: [{ name: 'Chat Systems', topics: [{ name: 'Caches' }] }],
+        subjects: [{ name: 'Chat Systems', conceptIds: ['unknown'], topics: [{ name: 'Caches', conceptIds: ['n_cache', 'n_cache', 'unknown'] }] }],
         exams: [{ title: 'Chat mock', subjectName: 'Chat Systems', sections: [{ title: 'Caches', questions: [{ type: 'numerical', prompt: 'How many bytes in 1 KiB?', marks: 1, numericAnswer: 1024, tolerance: 0 }] }] }],
       });
       const snap = service.snapshot();
       const message = snap.chatMessages.find(m => m.id === sent.messageId)!;
       assert.equal(message.status, 'succeeded');
       assert.equal(message.createdSubjects.length, 1);
+      const linkedSubject = snap.subjects.find(s => s.id === message.createdSubjects[0]!.id)!;
+      assert.deepEqual(linkedSubject.conceptIds, ['n_cache']);
+      assert.deepEqual(linkedSubject.topics[0]!.conceptIds, ['n_cache']);
       assert.equal(message.createdExams.length, 1);
       assert.equal(message.importedDocuments.length, 1);
       assert.ok(snap.exams.some(e => e.id === message.createdExams[0]!.id));

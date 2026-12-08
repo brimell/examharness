@@ -8,6 +8,7 @@ import { DIFFICULTIES, DOCUMENT_KINDS, QUESTION_TYPES, type Subject } from '../c
 
 const AGENT_INSTRUCTIONS = `ExamHarness is enabled. When the learner provides syllabus information, lecture notes, study material or topics in chat and asks to generate subjects and/or examinations — or asks about examination readiness, past mock examination performance, weak syllabus topics, recurring misconceptions, or targeted practice — use the examharness_* tools:
 - Use examharness_save_subject to create or update subjects, syllabus topics, weightings, learning objectives, exam dates, target grades, grade boundaries and linked knowledge-graph concepts from the data given.
+- Automatically link relevant existing knowledge-graph concepts when creating or updating subjects: inspect examharness_list_concepts, match propositions to the syllabus and learning objectives, and pass their IDs in subject and topic conceptIds to examharness_save_subject. Do not require manual selection, invent IDs or force unrelated matches.
 - Use examharness_import_document (or sourceMaterial in examharness_save_subject) to persist pasted syllabus/notes/study material onto the subject.
 - Use examharness_create_examination to author and save complete examinations across all 10 question formats directly from the provided data, or examharness_generate_questions to dispatch background AI paper generation.
 Never reveal answers or marking rubrics for any examination that currently has an active in-progress attempt, and do not leak answer keys in chat when creating an examination for the learner to sit.`;
@@ -33,6 +34,16 @@ export function registerAgentIntegration(ctx: BackendContext, service: ExamHarne
     agents: ['teacher', 'practice', 'prober'],
     create(): AgentToolLite[] {
       return [
+        {
+          name: 'examharness_list_concepts',
+          label: 'ExamHarness: list knowledge-graph concepts',
+          description: 'Inspect available knowledge-graph proposition IDs, names and statements to automatically match relevant concepts to subjects and syllabus topics.',
+          parameters: { type: 'object', additionalProperties: false, properties: {} },
+          async execute(_id, _input, signal) {
+            checkAlive(ctx, signal);
+            return jsonText('Available knowledge-graph concepts:', { concepts: service.snapshot().graph.concepts });
+          },
+        },
         {
           name: 'examharness_list_subjects',
           label: 'ExamHarness: list subjects & syllabus',
@@ -60,6 +71,7 @@ export function registerAgentIntegration(ctx: BackendContext, service: ExamHarne
                 daysToExam: an?.daysToExam ?? null,
                 targetGrade: s.targetGrade,
                 assessmentStructure: s.assessmentStructure,
+                conceptIds: s.conceptIds,
                 gradeBoundaries: s.gradeBoundaries,
                 documentCount: s.documentIds.length,
                 coverage: an?.coverage ?? null,
@@ -161,15 +173,17 @@ export function registerAgentIntegration(ctx: BackendContext, service: ExamHarne
                     weight: typeof rt.weight === 'number' ? rt.weight : (prev?.weight ?? 10),
                     learningObjectives: Array.isArray(rt.learningObjectives) ? rt.learningObjectives : (prev?.learningObjectives ?? []),
                     conceptIds: Array.isArray(rt.conceptIds)
-                      ? rt.conceptIds.filter((c): c is string => typeof c === 'string' && (!knownConcepts.size || knownConcepts.has(c)))
+                      ? rt.conceptIds.filter((c): c is string => typeof c === 'string' && knownConcepts.has(c))
                       : (prev?.conceptIds ?? []),
                   };
                 })
               : existing?.topics;
 
-            const filteredConcepts = Array.isArray(input.conceptIds)
-              ? input.conceptIds.filter((c): c is string => typeof c === 'string' && (!knownConcepts.size || knownConcepts.has(c)))
+            const subjectConcepts = Array.isArray(input.conceptIds)
+              ? input.conceptIds.filter((c): c is string => typeof c === 'string' && knownConcepts.has(c))
               : existing?.conceptIds;
+            const filteredConcepts = [...new Set([...(subjectConcepts ?? []), ...(mergedTopics ?? []).flatMap(t => t.conceptIds)])]
+              .filter(c => knownConcepts.has(c));
 
             const afterSave = service.saveSubject({
               ...(existing ? { id: existing.id } : {}),
