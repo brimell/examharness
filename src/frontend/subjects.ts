@@ -309,7 +309,39 @@ export function renderSubjects(container: HTMLElement, snap: AppSnapshot, ui: Ui
     const tbl = el('table', 'eh-table');
     const thead = el('thead');
     const tr = el('tr');
-    for (const h of ['Topic', 'Weight', 'Learning Objectives', 'Assessed', 'Already known']) tr.append(el('th', undefined, h));
+    for (const h of ['Topic', 'Weight', 'Learning Objectives', 'Assessed']) tr.append(el('th', undefined, h));
+    const knownHeader = el('th');
+    knownHeader.append(el('div', undefined, 'Already known'));
+    const selectAllLabel = el('label', 'eh-row');
+    const selectAll = el('input');
+    selectAll.type = 'checkbox';
+    selectAll.setAttribute('aria-label', 'Mark all syllabus topics as already known');
+    const knownCount = subject.topics.filter(topic => topic.alreadyKnown === true).length;
+    const resetSelectAll = () => {
+      selectAll.checked = knownCount === subject.topics.length;
+      selectAll.indeterminate = knownCount > 0 && knownCount < subject.topics.length;
+    };
+    resetSelectAll();
+    selectAllLabel.append(selectAll, el('span', undefined, 'Select all'));
+    knownHeader.append(selectAllLabel);
+    tr.append(knownHeader);
+    const topicCheckboxes: HTMLInputElement[] = [];
+    const saveKnown = async (topics: Subject['topics']) => {
+      for (const checkbox of [selectAll, ...topicCheckboxes]) checkbox.disabled = true;
+      const result = await ui.mutate('save-subject', { ...subject, topics }, signal);
+      if (!result && !signal.aborted) {
+        resetSelectAll();
+        topicCheckboxes.forEach((checkbox, index) => {
+          checkbox.checked = subject.topics[index]!.alreadyKnown === true;
+        });
+        for (const checkbox of [selectAll, ...topicCheckboxes]) checkbox.disabled = false;
+      }
+    };
+    selectAll.addEventListener('change', async () => {
+      const alreadyKnown = selectAll.checked;
+      for (const checkbox of topicCheckboxes) checkbox.checked = alreadyKnown;
+      await saveKnown(subject.topics.map(topic => ({ ...topic, alreadyKnown })));
+    }, { signal });
     thead.append(tr);
     const tbody = el('tbody');
     for (const topic of subject.topics) {
@@ -328,13 +360,9 @@ export function renderSubjects(container: HTMLElement, snap: AppSnapshot, ui: Ui
       known.checked = topic.alreadyKnown === true;
       known.setAttribute('aria-label', `Already know ${topic.name}`);
       known.title = 'Override knowledge coverage for this topic and all its objectives. Untick to use knowledge evidence again.';
+      topicCheckboxes.push(known);
       known.addEventListener('change', async () => {
-        known.disabled = true;
-        const result = await ui.mutate('save-subject', {
-          ...subject,
-          topics: subject.topics.map(item => item.id === topic.id ? { ...item, alreadyKnown: known.checked } : item),
-        }, signal);
-        if (!result && !signal.aborted) { known.checked = topic.alreadyKnown === true; known.disabled = false; }
+        await saveKnown(subject.topics.map(item => item.id === topic.id ? { ...item, alreadyKnown: known.checked } : item));
       }, { signal });
       knownCell.append(known);
       row.append(knownCell);
