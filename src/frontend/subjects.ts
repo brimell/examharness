@@ -291,10 +291,10 @@ export function renderSubjects(container: HTMLElement, snap: AppSnapshot, ui: Ui
   container.append(headerPanel);
   mountSyllabusCoverage(container, ui, signal, subject);
 
-  // Two-column layout: Syllabus Topics & Knowledge Graph Concepts | Documents & Past-Paper Ingestion
+  // Stack full content sections so each has room on small screens.
   const grid = el('div', 'eh-two-col');
 
-  // Left column: Syllabus Topics + Knowledge Graph Concepts
+  // Syllabus topics and knowledge graph concepts.
   const leftStack = el('div', 'eh-stack');
 
   const syllabusPanel = el('section', 'eh-panel');
@@ -310,7 +310,7 @@ export function renderSubjects(container: HTMLElement, snap: AppSnapshot, ui: Ui
     const tbl = el('table', 'eh-table');
     const thead = el('thead');
     const tr = el('tr');
-    for (const h of ['Topic', 'Weight', 'Learning Objectives', 'Assessed']) tr.append(el('th', undefined, h));
+    for (const h of ['Topic', 'Weight', 'Learning Objectives', 'Assessed', 'Already known']) tr.append(el('th', undefined, h));
     thead.append(tr);
     const tbody = el('tbody');
     for (const topic of subject.topics) {
@@ -323,6 +323,22 @@ export function renderSubjects(container: HTMLElement, snap: AppSnapshot, ui: Ui
         el('td', 'eh-muted', topic.learningObjectives.join('; ') || topic.description || '—'),
         el('td', undefined, ti?.covered ? `${ti.mastery.count} q` : 'Not yet'),
       );
+      const knownCell = el('td');
+      const known = el('input');
+      known.type = 'checkbox';
+      known.checked = topic.alreadyKnown === true;
+      known.setAttribute('aria-label', `Already know ${topic.name}`);
+      known.title = 'Override knowledge coverage for this topic and all its objectives. Untick to use knowledge evidence again.';
+      known.addEventListener('change', async () => {
+        known.disabled = true;
+        const result = await ui.mutate('save-subject', {
+          ...subject,
+          topics: subject.topics.map(item => item.id === topic.id ? { ...item, alreadyKnown: known.checked } : item),
+        }, signal);
+        if (!result && !signal.aborted) { known.checked = topic.alreadyKnown === true; known.disabled = false; }
+      }, { signal });
+      knownCell.append(known);
+      row.append(knownCell);
       tbody.append(row);
     }
     tbl.append(thead, tbody);
@@ -385,7 +401,7 @@ export function renderSubjects(container: HTMLElement, snap: AppSnapshot, ui: Ui
   leftStack.append(kgPanel);
   grid.append(leftStack);
 
-  // Right column: Document & Past-Paper Ingestion + Historical Attempts
+  // Document ingestion and historical attempts.
   const rightStack = el('div', 'eh-stack');
 
   const docPanel = el('section', 'eh-panel');

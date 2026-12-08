@@ -2,6 +2,7 @@ import type { Subject } from './types.ts';
 
 export type CoverageStatus = 'missing' | 'partial' | 'covered' | 'unknown';
 export interface SyllabusElement {
+  alreadyKnown?: boolean;
   id: string;
   subjectId: string;
   subjectName: string;
@@ -37,7 +38,8 @@ export interface SyllabusProgressData {
 export function summariseSyllabusCoverage(elements: SyllabusElement[], report?: SyllabusCoverageReport | null): SyllabusProgress {
   const progress: SyllabusProgress = { total: elements.length, covered: 0, partial: 0, missing: 0, unknown: 0, checkedAt: report?.checkedAt ?? null };
   const statuses = new Map(report?.items.map(item => [item.id, item.status]));
-  for (const element of elements) progress[statuses.get(element.id) ?? 'unknown']++;
+  for (const element of elements) progress[element.alreadyKnown ? 'covered' : statuses.get(element.id) ?? 'unknown']++;
+  if (elements.some(element => element.alreadyKnown) && progress.checkedAt === null) progress.checkedAt = 0;
   return progress;
 }
 
@@ -52,7 +54,7 @@ export function combineSyllabusProgress(subjects: SyllabusProgress[]): SyllabusP
 
 export function syllabusElements(subjects: Subject[]): SyllabusElement[] {
   return subjects.flatMap(subject => subject.topics.flatMap<SyllabusElement>(topic => {
-    const base = { subjectId: subject.id, subjectName: subject.name, topicName: topic.name, description: topic.description };
+    const base = { ...(topic.alreadyKnown ? { alreadyKnown: true } : {}), subjectId: subject.id, subjectName: subject.name, topicName: topic.name, description: topic.description };
     return topic.learningObjectives.length
       ? topic.learningObjectives.map((objective, index) => ({ ...base, id: `${subject.id}:${topic.id}:objective:${index}`, objective }))
       : [{ ...base, id: `${subject.id}:${topic.id}`, objective: null }];
@@ -100,4 +102,15 @@ export function coverageReport(result: unknown, elements: SyllabusElement[], con
     const evidence = byId.get(element.id) ?? { status: 'unknown' as const, reason: 'The analysis did not return a judgement for this syllabus element.', conceptIds: [] };
     return { ...element, ...evidence, teachingPrompt: teachingPrompt(element, evidence.reason) };
   }) };
+}
+
+/** Apply learner declarations without overwriting the underlying evidence report. */
+export function applyKnownTopics(report: SyllabusCoverageReport | null, subjects: Subject[]): SyllabusCoverageReport | null {
+  const elements = syllabusElements(subjects);
+  if (!report && !elements.some(element => element.alreadyKnown)) return null;
+  const base = report ?? coverageReport({ items: [] }, elements, new Set(), [], 0);
+  const known = new Set(elements.filter(element => element.alreadyKnown).map(element => element.id));
+  return { ...base, items: base.items.map(item => known.has(item.id)
+    ? { ...item, alreadyKnown: true, status: 'covered', reason: 'Marked as already known by you (manual override).' }
+    : item.alreadyKnown ? { ...item, alreadyKnown: false } : item) };
 }

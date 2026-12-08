@@ -32,8 +32,8 @@ function renderReport(body: HTMLElement, report: SyllabusCoverageReport, ui: UiH
   const gaps = report.items.filter(item => item.status !== 'covered');
   const covered = report.items.length - gaps.length;
   knowledgeProgress(body, summariseSyllabusCoverage(report.items, report), 'Syllabus knowledge coverage');
-  body.append(el('p', 'eh-muted', `${covered} of ${report.items.length} syllabus elements have supporting knowledge evidence. ${gaps.length} need attention or further evidence. Checked ${new Date(report.checkedAt).toLocaleString()}.`));
-  body.append(el('p', 'eh-muted', 'This checks knowledge evidence, not whether a topic has been assessed. Learning materials alone do not demonstrate knowledge.'));
+  body.append(el('p', 'eh-muted', `${covered} of ${report.items.length} syllabus elements are covered by knowledge evidence or your already-known overrides. ${gaps.length} need attention or further evidence. Checked ${new Date(report.checkedAt).toLocaleString()}.`));
+  body.append(el('p', 'eh-muted', 'This checks knowledge evidence, not whether a topic has been assessed. You can tick Already known in Syllabus Topics to override a topic. Learning materials alone do not demonstrate knowledge.'));
   for (const limitation of report.limitations) body.append(el('p', 'eh-flash', limitation));
   if (!gaps.length) {
     body.append(el('p', undefined, 'No uncovered syllabus elements were identified in the available evidence.'));

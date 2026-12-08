@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { createExampleFixtures } from '../src/core/fixtures.ts';
-import { combineSyllabusProgress, coverageReport, summariseSyllabusCoverage, syllabusElements, teachingPrompt } from '../src/core/syllabus-coverage.ts';
+import { applyKnownTopics, combineSyllabusProgress, coverageReport, summariseSyllabusCoverage, syllabusElements, teachingPrompt } from '../src/core/syllabus-coverage.ts';
 import { openSyllabusTeachingPage } from '../src/frontend/syllabus-coverage.ts';
 
 const subject = createExampleFixtures(1).subject;
@@ -83,4 +83,20 @@ describe('Structured syllabus coverage', () => {
       else Reflect.deleteProperty(globalThis, 'sessionStorage');
     }
   });
+});
+
+it('applies and removes known-topic overrides without changing the evidence report', () => {
+  const knownSubject = structuredClone(subject);
+  knownSubject.topics[0]!.alreadyKnown = true;
+  const knownElements = syllabusElements([knownSubject]);
+  const expected = Math.max(1, knownSubject.topics[0]!.learningObjectives.length);
+  assert.equal(summariseSyllabusCoverage(knownElements).covered, expected);
+  assert.notEqual(summariseSyllabusCoverage(knownElements).checkedAt, null);
+  const evidence = coverageReport({ items: [] }, elements, new Set(), [], 123);
+  const overridden = applyKnownTopics(evidence, [knownSubject])!;
+  assert.equal(summariseSyllabusCoverage(overridden.items, overridden).covered, expected);
+  assert.ok(evidence.items.every(item => item.status === 'unknown'));
+  assert.equal(summariseSyllabusCoverage(elements, applyKnownTopics(evidence, [subject])).covered, 0);
+  assert.ok(applyKnownTopics(null, [knownSubject]));
+  assert.equal(applyKnownTopics(null, [subject]), null);
 });

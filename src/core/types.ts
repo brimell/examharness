@@ -171,6 +171,8 @@ export interface Exam {
 }
 
 export interface SyllabusTopic {
+  /** Learner override for knowledge coverage; does not imply assessment evidence. */
+  alreadyKnown?: boolean;
   id: Id;
   name: string;
   description: string;

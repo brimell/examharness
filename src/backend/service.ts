@@ -531,6 +531,7 @@ export function createExamHarnessService(ctx: BackendContext, store: Store, cloc
                 weight,
                 conceptIds: tConcepts,
                 learningObjectives: objectives,
+                alreadyKnown: prevTopic?.alreadyKnown ?? false,
               };
             });
 
@@ -1140,6 +1141,7 @@ export function createExamHarnessService(ctx: BackendContext, store: Store, cloc
         name,
         description: optStr(item.description).trim(),
         weight,
+        alreadyKnown: item.alreadyKnown === true,
         conceptIds: Array.isArray(item.conceptIds) ? item.conceptIds.filter((x): x is string => typeof x === 'string') : [],
         learningObjectives: Array.isArray(item.learningObjectives)
           ? item.learningObjectives.filter((x): x is string => typeof x === 'string' && x.trim().length > 0).map(x => x.trim())

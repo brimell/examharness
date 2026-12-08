@@ -5,7 +5,7 @@ import type { BackendContext, TaskSnapshot } from './host.ts';
 import type { Store } from './store.ts';
 import { atomicWrite } from './store.ts';
 import type { ExamHarnessService } from './service.ts';
-import { combineSyllabusProgress, coverageReport, coverageResultSchema, summariseSyllabusCoverage, syllabusElements, type SyllabusElement, type SyllabusProgressData } from '../core/syllabus-coverage.ts';
+import { applyKnownTopics, combineSyllabusProgress, coverageReport, coverageResultSchema, summariseSyllabusCoverage, syllabusElements, type SyllabusElement, type SyllabusProgressData } from '../core/syllabus-coverage.ts';
 
 export const WORKER_SYLLABUS_COVERAGE = 'examharness-syllabus-coverage-v1';
 interface CoverageInput { elements: SyllabusElement[]; conceptIds: string[]; limitations: string[]; scope: string; fingerprint: string }
@@ -17,7 +17,7 @@ export function registerSyllabusCoverage(ctx: BackendContext, store: Store, serv
   const subscriptions: (() => void)[] = [];
   const reportFile = path.join(ctx.dataDirectory, 'syllabus-coverage.json');
   const fingerprint = (scope: string) => createHash('sha256').update(JSON.stringify({
-    subjects: store.get().subjects.filter(s => scope === 'all' || s.id === scope),
+    subjects: store.get().subjects.filter(s => scope === 'all' || s.id === scope).map(({ updatedAt: _updatedAt, topics, ...subject }) => ({ ...subject, topics: topics.map(({ alreadyKnown: _alreadyKnown, ...topic }) => topic) })),
     documents: store.get().documents.filter(d => scope === 'all' || d.subjectId === scope),
     graph: service.safeGraph(),
   })).digest('hex');
@@ -63,8 +63,8 @@ export function registerSyllabusCoverage(ctx: BackendContext, store: Store, serv
     const scoped = saved[scope];
     const current = scoped?.fingerprint === fingerprint(scope) ? scoped.report : null;
     const all = scope !== 'all' && saved.all?.fingerprint === fingerprint('all') ? saved.all.report : null;
-    if (!all || (current && current.checkedAt >= all.checkedAt)) return current;
-    return { ...all, items: all.items.filter(item => item.subjectId === scope) };
+    const report = !all || (current && current.checkedAt >= all.checkedAt) ? current : { ...all, items: all.items.filter(item => item.subjectId === scope) };
+    return applyKnownTopics(report, store.get().subjects.filter(subject => scope === 'all' || subject.id === scope));
   }));
   ctx.cleanup(ctx.handle('get-syllabus-progress', (): SyllabusProgressData => {
     flushCompleted();
@@ -147,7 +147,7 @@ export function registerSyllabusCoverage(ctx: BackendContext, store: Store, serv
     const report = saveCompleted(task);
     return {
       status: task.status, error: task.error?.message,
-      report,
+      report: applyKnownTopics(report, store.get().subjects),
     };
   }));
   ctx.cleanup(ctx.handle('cancel-syllabus-coverage', (raw: unknown) => {
