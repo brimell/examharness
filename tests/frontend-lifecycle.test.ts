@@ -371,3 +371,44 @@ it('renders saved syllabus gaps as individual teaching actions and retains the r
     globalThis.fetch = originalFetch;
   }
 });
+
+it('renders accessible coverage bars, keeps unchecked coverage distinct, and refreshes without navigation', async () => {
+  installFakeDom();
+  const { knowledgeProgress, progressBar, mountKnowledgeProgress, syllabusProgressSource, refreshSyllabusProgress } = await import('../src/frontend/progress.ts');
+  const summary = { total: 4, covered: 1, partial: 1, missing: 1, unknown: 1, checkedAt: 123 };
+  const host = new FakeElement('div');
+  knowledgeProgress(host as unknown as HTMLElement, summary);
+  const bar = host.querySelectorAll('div').find(node => node.getAttribute('role') === 'progressbar')!;
+  assert.equal(bar.getAttribute('aria-valuenow'), '1');
+  assert.equal(bar.getAttribute('aria-valuemax'), '4');
+  assert.match(bar.getAttribute('aria-valuetext')!, /25%/);
+  assert.equal(bar.children[0]!.style.width, '25%');
+  assert.match(host.textContent, /1 partial · 1 not covered · 1 unknown/);
+  const unchecked = new FakeElement('div');
+  knowledgeProgress(unchecked as unknown as HTMLElement, { ...summary, covered: 0, checkedAt: null });
+  assert.match(unchecked.textContent, /Not checked yet/);
+  assert.doesNotMatch(unchecked.textContent, /0%/);
+  const empty = new FakeElement('div');
+  progressBar(empty as unknown as HTMLElement, 'Assessment coverage', 0, 0, 'No topics.');
+  assert.match(empty.textContent, /No syllabus/);
+  assert.doesNotMatch(empty.textContent, /NaN/);
+
+  let calls = 0;
+  const abort = new AbortController();
+  const ui = { ctx: { call: async (operation: string) => {
+    assert.equal(operation, 'get-syllabus-progress');
+    calls++;
+    return { overall: { ...summary, covered: calls === 1 ? 1 : 2 }, subjects: {} };
+  } } } as unknown as import('../src/frontend/dom.ts').UiHelpers;
+  const live = new FakeElement('div');
+  const source = syllabusProgressSource(ui, abort.signal);
+  mountKnowledgeProgress(live as unknown as HTMLElement, source);
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.match(live.textContent, /25%/);
+  refreshSyllabusProgress();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.match(live.textContent, /50%/);
+  abort.abort();
+  refreshSyllabusProgress();
+  assert.equal(calls, 2);
+});

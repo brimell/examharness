@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { createExampleFixtures } from '../src/core/fixtures.ts';
-import { coverageReport, syllabusElements, teachingPrompt } from '../src/core/syllabus-coverage.ts';
+import { combineSyllabusProgress, coverageReport, summariseSyllabusCoverage, syllabusElements, teachingPrompt } from '../src/core/syllabus-coverage.ts';
 import { openSyllabusTeachingPage } from '../src/frontend/syllabus-coverage.ts';
 
 const subject = createExampleFixtures(1).subject;
@@ -9,6 +9,19 @@ const elements = syllabusElements([subject]);
 const first = elements[0]!;
 
 describe('Structured syllabus coverage', () => {
+  it('counts complete, partial and unknown coverage separately and aggregates by syllabus element', () => {
+    const subset = elements.slice(0, 4);
+    const report = coverageReport({ items: subset.slice(0, 3).map((element, index) => ({
+      elementId: element.id, status: ['covered', 'partial', 'missing'][index], reason: 'Knowledge evidence review.', conceptIds: index < 2 ? ['known'] : [],
+    })) }, subset, new Set(['known']), [], 123);
+    const summary = summariseSyllabusCoverage(subset, report);
+    assert.deepEqual(summary, { total: 4, covered: 1, partial: 1, missing: 1, unknown: 1, checkedAt: 123 });
+    const unchecked = summariseSyllabusCoverage(elements.slice(0, 2));
+    assert.equal(unchecked.checkedAt, null);
+    assert.equal(unchecked.unknown, 2);
+    assert.deepEqual(combineSyllabusProgress([summary, unchecked]), { total: 6, covered: 1, partial: 1, missing: 1, unknown: 3, checkedAt: 123 });
+    assert.equal(combineSyllabusProgress([]).total, 0);
+  });
   it('tracks individual objectives, preserves omitted judgements as unknown and builds a specific teaching prompt', () => {
     assert.equal(elements.length, subject.topics.reduce((sum, topic) => sum + Math.max(1, topic.learningObjectives.length), 0));
     const report = coverageReport({ items: [{ elementId: first.id, status: 'partial', reason: 'Need to learn the remaining mechanism.', conceptIds: ['known'] }] }, elements, new Set(['known']), [], 123);

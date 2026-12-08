@@ -21,6 +21,35 @@ export interface SyllabusCoverageReport {
   items: SyllabusCoverageItem[];
 }
 
+export interface SyllabusProgress {
+  total: number;
+  covered: number;
+  partial: number;
+  missing: number;
+  unknown: number;
+  checkedAt: number | null;
+}
+export interface SyllabusProgressData {
+  subjects: Record<string, SyllabusProgress>;
+  overall: SyllabusProgress;
+}
+
+export function summariseSyllabusCoverage(elements: SyllabusElement[], report?: SyllabusCoverageReport | null): SyllabusProgress {
+  const progress: SyllabusProgress = { total: elements.length, covered: 0, partial: 0, missing: 0, unknown: 0, checkedAt: report?.checkedAt ?? null };
+  const statuses = new Map(report?.items.map(item => [item.id, item.status]));
+  for (const element of elements) progress[statuses.get(element.id) ?? 'unknown']++;
+  return progress;
+}
+
+export function combineSyllabusProgress(subjects: SyllabusProgress[]): SyllabusProgress {
+  return subjects.reduce<SyllabusProgress>((total, next) => ({
+    total: total.total + next.total, covered: total.covered + next.covered,
+    partial: total.partial + next.partial, missing: total.missing + next.missing,
+    unknown: total.unknown + next.unknown,
+    checkedAt: next.checkedAt === null ? total.checkedAt : Math.max(total.checkedAt ?? 0, next.checkedAt),
+  }), { total: 0, covered: 0, partial: 0, missing: 0, unknown: 0, checkedAt: null });
+}
+
 export function syllabusElements(subjects: Subject[]): SyllabusElement[] {
   return subjects.flatMap(subject => subject.topics.flatMap<SyllabusElement>(topic => {
     const base = { subjectId: subject.id, subjectName: subject.name, topicName: topic.name, description: topic.description };

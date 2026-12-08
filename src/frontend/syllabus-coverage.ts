@@ -1,6 +1,7 @@
 import type { Subject } from '../core/types.ts';
-import type { SyllabusCoverageItem, SyllabusCoverageReport } from '../core/syllabus-coverage.ts';
+import { summariseSyllabusCoverage, type SyllabusCoverageItem, type SyllabusCoverageReport } from '../core/syllabus-coverage.ts';
 import { clear, el, errMsg, type UiHelpers } from './dom.ts';
+import { knowledgeProgress, refreshSyllabusProgress } from './progress.ts';
 
 /** Use the host's native chat creation and same-tab opening-prompt handoff. */
 export async function openSyllabusTeachingPage(item: SyllabusCoverageItem, signal: AbortSignal, openSession: (id: string) => void): Promise<void> {
@@ -30,6 +31,7 @@ function renderReport(body: HTMLElement, report: SyllabusCoverageReport, ui: UiH
   clear(body);
   const gaps = report.items.filter(item => item.status !== 'covered');
   const covered = report.items.length - gaps.length;
+  knowledgeProgress(body, summariseSyllabusCoverage(report.items, report), 'Syllabus knowledge coverage');
   body.append(el('p', 'eh-muted', `${covered} of ${report.items.length} syllabus elements have supporting knowledge evidence. ${gaps.length} need attention or further evidence. Checked ${new Date(report.checkedAt).toLocaleString()}.`));
   body.append(el('p', 'eh-muted', 'This checks knowledge evidence, not whether a topic has been assessed. Learning materials alone do not demonstrate knowledge.'));
   for (const limitation of report.limitations) body.append(el('p', 'eh-flash', limitation));
@@ -41,6 +43,7 @@ function renderReport(body: HTMLElement, report: SyllabusCoverageReport, ui: UiH
     const items = gaps.filter(item => item.subjectId === subjectId);
     const section = el('section', 'eh-stack-sm');
     section.append(el('h3', 'eh-h3', items[0]!.subjectName));
+    knowledgeProgress(section, summariseSyllabusCoverage(report.items.filter(item => item.subjectId === subjectId), report));
     for (const item of items) {
       const row = el('div', 'eh-subcard');
       const heading = el('div', 'eh-spread');
@@ -104,6 +107,7 @@ export function openSyllabusCoverage(ui: UiHelpers, parentSignal: AbortSignal, s
           if (signal.aborted) return;
           if (result.status === 'succeeded' && result.report) {
             complete = true;
+            refreshSyllabusProgress();
             renderReport(body, result.report, ui, signal);
             return;
           }

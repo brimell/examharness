@@ -1,5 +1,6 @@
 import { knowledgeExtractionButton, syllabusCoverageButton } from './knowledge.ts';
 import type { AppSnapshot } from '../core/dto.ts';
+import { mountKnowledgeProgress, progressBar, syllabusProgressSource } from './progress.ts';
 import { el, fmtDate, fmtDateTime, fmtPct, fmtScorePct, type UiHelpers } from './dom.ts';
 
 export function renderOverview(container: HTMLElement, snap: AppSnapshot, ui: UiHelpers, signal: AbortSignal): void {
@@ -74,6 +75,7 @@ export function renderOverview(container: HTMLElement, snap: AppSnapshot, ui: Ui
     : null;
   const totalTopics = snap.subjects.reduce((n, s) => n + s.topics.length, 0);
   const coveredTopics = snap.subjects.reduce((n, s) => n + (snap.analytics[s.id]?.coverage.covered ?? 0), 0);
+  const syllabusProgress = syllabusProgressSource(ui, signal);
 
   const upcoming = snap.subjects
     .filter(s => s.examDate !== null)
@@ -99,7 +101,7 @@ export function renderOverview(container: HTMLElement, snap: AppSnapshot, ui: Ui
     recentFive.length ? `Mean of last ${recentFive.length} marked attempt${recentFive.length === 1 ? '' : 's'}` : 'No marked attempts yet',
   );
   addKpi(
-    'Syllabus Coverage',
+    'Assessment Coverage',
     totalTopics ? `${coveredTopics} / ${totalTopics} topics` : '0 topics',
     totalTopics ? `${Math.round((coveredTopics / totalTopics) * 100)}% of syllabus topics assessed` : 'Define topics in Subjects',
   );
@@ -109,6 +111,13 @@ export function renderOverview(container: HTMLElement, snap: AppSnapshot, ui: Ui
     `${snap.subjects.length} subject${snap.subjects.length === 1 ? '' : 's'} · ${snap.documents.length} source document${snap.documents.length === 1 ? '' : 's'}`,
   );
   container.append(kpis);
+  const coveragePanel = el('section', 'eh-panel');
+  coveragePanel.append(el('h3', 'eh-h3', 'Syllabus progress'));
+  const coverageGrid = el('div', 'eh-grid-2');
+  mountKnowledgeProgress(coverageGrid, syllabusProgress);
+  progressBar(coverageGrid, 'Assessment coverage — all subjects', coveredTopics, totalTopics, `${coveredTopics}/${totalTopics} topics assessed with marked questions`);
+  coveragePanel.append(coverageGrid);
+  container.append(coveragePanel);
 
   // Two-column main grid: Subjects & Target Grades / Recommended Next Assessment + Weakest Topics
   const twoCol = el('div', 'eh-two-col');
@@ -128,7 +137,7 @@ export function renderOverview(container: HTMLElement, snap: AppSnapshot, ui: Ui
   const subTable = el('table', 'eh-table');
   const subThead = el('thead');
   const htr = el('tr');
-  for (const h of ['Subject', 'Exam Date', 'Target', 'Coverage', 'Latest', 'Readiness', '']) {
+  for (const h of ['Subject', 'Exam Date', 'Target', 'Syllabus progress', 'Latest', 'Readiness', '']) {
     htr.append(el('th', undefined, h));
   }
   subThead.append(htr);
@@ -157,11 +166,14 @@ export function renderOverview(container: HTMLElement, snap: AppSnapshot, ui: Ui
       ui.button(actTd, 'Add Exam', () => ui.navigate({ tab: 'library', subjectId: s.id }), signal);
     }
 
+    const coverageTd = el('td');
+    mountKnowledgeProgress(coverageTd, syllabusProgress, s.id);
+    progressBar(coverageTd, 'Assessment coverage', an?.coverage.covered ?? 0, s.topics.length, `${an?.coverage.covered ?? 0}/${s.topics.length} topics assessed`);
     tr.append(
       nameTd,
       el('td', undefined, dateText),
       el('td', undefined, s.targetGrade || '—'),
-      el('td', undefined, an?.coverage.total ? `${an.coverage.covered}/${an.coverage.total} (${fmtPct(an.coverage.fraction)})` : '—'),
+      coverageTd,
       el('td', undefined, fmtScorePct(latestPct)),
       el('td', 'eh-muted', readinessText),
       actTd,

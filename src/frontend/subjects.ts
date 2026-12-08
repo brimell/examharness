@@ -2,6 +2,7 @@ import { knowledgeExtractionButton, syllabusCoverageButton } from './knowledge.t
 import type { AppSnapshot } from '../core/dto.ts';
 import { DOCUMENT_KINDS, type GradeBoundary, type Subject, type SyllabusTopic } from '../core/types.ts';
 import { randomId } from '../core/ids.ts';
+import { mountKnowledgeProgress, progressBar, syllabusProgressSource } from './progress.ts';
 import {
   bindHandle, el, errMsg, fmtDate, fmtScorePct, labeledInput, labeledSelect, labeledTextarea,
   type UiHelpers,
@@ -200,6 +201,7 @@ export function renderSubjects(container: HTMLElement, snap: AppSnapshot, ui: Ui
     return;
   }
 
+  const syllabusProgress = syllabusProgressSource(ui, signal);
   if (!subject) {
     container.append(el('p', 'eh-muted', 'Select a subject to view its syllabus, documents and examination history.'));
     const list = el('div', 'eh-stack');
@@ -224,7 +226,7 @@ export function renderSubjects(container: HTMLElement, snap: AppSnapshot, ui: Ui
       for (const [label, value] of [
         ['Examination Date', item.examDate || 'Not set'],
         ['Target Grade', item.targetGrade || 'Not set'],
-        ['Syllabus Coverage', `${analytics?.coverage.covered ?? 0}/${item.topics.length} topics assessed`],
+        ['Assessment Coverage', `${analytics?.coverage.covered ?? 0}/${item.topics.length} topics assessed`],
         ['Resources', `${exams} examinations · ${documents} documents`],
       ]) {
         const entry = el('div');
@@ -232,6 +234,10 @@ export function renderSubjects(container: HTMLElement, snap: AppSnapshot, ui: Ui
         metadata.append(entry);
       }
       summary.append(metadata);
+      const progress = el('div', 'eh-grid-2');
+      mountKnowledgeProgress(progress, syllabusProgress, item.id);
+      progressBar(progress, 'Assessment coverage', analytics?.coverage.covered ?? 0, item.topics.length, `${analytics?.coverage.covered ?? 0}/${item.topics.length} topics assessed`);
+      summary.append(progress);
       list.append(summary);
     }
     container.append(list);
@@ -277,6 +283,10 @@ export function renderSubjects(container: HTMLElement, snap: AppSnapshot, ui: Ui
   addMeta('Grade Boundaries', subject.gradeBoundaries.map(b => `${b.grade} ≥${b.minPercent}%`).join(', ') || 'None');
   addMeta('Assessment Structure', subject.assessmentStructure || 'Not specified');
   headerPanel.append(metaStrip);
+  const progress = el('div', 'eh-grid-2');
+  mountKnowledgeProgress(progress, syllabusProgress, subject.id);
+  progressBar(progress, 'Assessment coverage', an?.coverage.covered ?? 0, subject.topics.length, `${an?.coverage.covered ?? 0}/${subject.topics.length} topics assessed`);
+  headerPanel.append(progress);
   container.append(headerPanel);
 
   // Two-column layout: Syllabus Topics & Knowledge Graph Concepts | Documents & Past-Paper Ingestion

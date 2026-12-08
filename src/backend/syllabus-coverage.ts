@@ -5,7 +5,7 @@ import type { BackendContext } from './host.ts';
 import type { Store } from './store.ts';
 import { atomicWrite } from './store.ts';
 import type { ExamHarnessService } from './service.ts';
-import { coverageReport, coverageResultSchema, syllabusElements, type SyllabusElement } from '../core/syllabus-coverage.ts';
+import { combineSyllabusProgress, coverageReport, coverageResultSchema, summariseSyllabusCoverage, syllabusElements, type SyllabusElement, type SyllabusProgressData } from '../core/syllabus-coverage.ts';
 
 export const WORKER_SYLLABUS_COVERAGE = 'examharness-syllabus-coverage-v1';
 interface CoverageInput { elements: SyllabusElement[]; conceptIds: string[]; limitations: string[]; scope: string; fingerprint: string }
@@ -27,6 +27,18 @@ export function registerSyllabusCoverage(ctx: BackendContext, store: Store, serv
     const scope = (raw as { subjectId?: string } | null)?.subjectId || 'all';
     const saved = readSaved()[scope];
     return saved?.fingerprint === fingerprint(scope) ? saved.report : null;
+  }));
+  ctx.cleanup(ctx.handle('get-syllabus-progress', (): SyllabusProgressData => {
+    const saved = readSaved();
+    const all = saved.all?.fingerprint === fingerprint('all') ? saved.all.report : null;
+    const subjects: SyllabusProgressData['subjects'] = {};
+    for (const subject of store.get().subjects) {
+      const scoped = saved[subject.id];
+      const current = scoped?.fingerprint === fingerprint(subject.id) ? scoped.report : null;
+      const report = current && (!all || current.checkedAt >= all.checkedAt) ? current : all;
+      subjects[subject.id] = summariseSyllabusCoverage(syllabusElements([subject]), report);
+    }
+    return { subjects, overall: combineSyllabusProgress(Object.values(subjects)) };
   }));
   ctx.cleanup(ctx.workers.register({
     id: WORKER_SYLLABUS_COVERAGE,
