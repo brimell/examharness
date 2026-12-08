@@ -1,0 +1,467 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { activate } from '../src/backend/index.ts';
+import { openStore } from '../src/backend/store.ts';
+import { createExamHarnessService } from '../src/backend/service.ts';
+import type { AgentToolLite, BackendContext, TaskSnapshot, WorkerStartOptions } from '../src/backend/host.ts';
+import type { AppSnapshot } from '../src/core/dto.ts';
+import { questionsOf } from '../src/core/exam.ts';
+
+function createMockBackendHost(dataDirectory: string) {
+  const abortController = new AbortController();
+  const cleanups: (() => void | Promise<void>)[] = [];
+  const handlers = new Map<string, (input: unknown) => unknown>();
+  const workerDefs = new Map<string, { validateResult?: (r: unknown, c: any) => void | Promise<void> }>();
+  const tasks = new Map<string, TaskSnapshot>();
+  const taskListeners = new Map<string, Set<(s: TaskSnapshot) => void>>();
+  const taskWaiters = new Map<string, { resolve: () => void }[]>();
+  const emitted: string[] = [];
+  let registeredToolsFactory: ((context: { chatId: string; agent: 'teacher' | 'practice' | 'prober' }) => AgentToolLite[]) | null = null;
+
+  const ctx: BackendContext = {
+    manifest: { id: 'examharness', version: '0.1.0' },
+    dataDirectory,
+    signal: abortController.signal,
+    cleanup(fn) { cleanups.push(fn); },
+    learning: {
+      graph: () => ({
+        propositions: [
+          { id: 'n_cache', name: 'Cache locality', statement: 'Spatial and temporal locality reduce AMAT.', aliases: [] },
+          { id: 'n_amat', name: 'AMAT formula', statement: 'AMAT = Hit time + Miss rate × Miss penalty.', aliases: [] },
+        ],
+        logicalEdges: [{ from: 'n_cache', to: 'n_amat' }],
+        sessions: { chat_1: 'Memory Hierarchy Session' },
+        nodeSessions: { n_cache: ['chat_1'] },
+      }),
+    },
+    inference: {
+      async catalog() {
+        return {
+          models: [{ id: 'mock-pro', name: 'Mock Pro', provider: 'loopback', supportedLevels: ['low', 'medium'] }],
+          defaults: { model: { provider: 'loopback', id: 'mock-pro' }, thinkingLevel: 'low' },
+          slots: { strong: { model: { provider: 'loopback', id: 'mock-pro' } } },
+        };
+      },
+    },
+    workers: {
+      register(def) {
+        workerDefs.set(def.id, def);
+        return () => { workerDefs.delete(def.id); };
+      },
+      start(definitionId: string, options: WorkerStartOptions): TaskSnapshot {
+        const id = `task_${randomUUID()}`;
+        const snap: TaskSnapshot = {
+          id,
+          requestId: options.requestId,
+          definitionId,
+          status: 'running',
+          input: options.input,
+          turns: 1,
+        };
+        tasks.set(id, snap);
+        return structuredClone(snap);
+      },
+      list() { return [...tasks.values()].map(t => structuredClone(t)); },
+      get(id) {
+        const t = tasks.get(id);
+        if (!t) throw new Error(`Unknown task ${id}`);
+        return structuredClone(t);
+      },
+      subscribe(id, listener) {
+        const set = taskListeners.get(id) ?? new Set();
+        set.add(listener);
+        taskListeners.set(id, set);
+        const cur = tasks.get(id);
+        if (cur) listener(structuredClone(cur));
+        return () => { set.delete(listener); };
+      },
+      wait(id) {
+        const cur = tasks.get(id);
+        if (cur && ['succeeded', 'failed', 'cancelled', 'interrupted'].includes(cur.status)) {
+          return Promise.resolve(cur);
+        }
+        return new Promise<void>(resolve => {
+          const list = taskWaiters.get(id) ?? [];
+          list.push({ resolve });
+          taskWaiters.set(id, list);
+        });
+      },
+      cancel(id) {
+        const t = tasks.get(id);
+        if (t) {
+          t.status = 'cancelled';
+          for (const l of taskListeners.get(id) ?? []) l(structuredClone(t));
+          for (const w of taskWaiters.get(id) ?? []) w.resolve();
+          taskWaiters.delete(id);
+        }
+      },
+    },
+    registerInstructions() { return () => {}; },
+    registerTools(contrib) {
+      registeredToolsFactory = contrib.create;
+      return () => { registeredToolsFactory = null; };
+    },
+    handle(name, handler) {
+      if (handlers.has(name)) throw new Error(`Duplicate handler ${name}`);
+      handlers.set(name, handler);
+      return () => { handlers.delete(name); };
+    },
+    events: {
+      emit(topic) { emitted.push(topic); },
+    },
+  };
+
+  async function completeTask(taskId: string, result: unknown) {
+    const t = tasks.get(taskId)!;
+    const def = workerDefs.get(t.definitionId);
+    if (def?.validateResult) {
+      await def.validateResult(result, { taskId, input: t.input, signal: abortController.signal });
+    }
+    t.status = 'succeeded';
+    t.result = result;
+    for (const l of taskListeners.get(taskId) ?? []) l(structuredClone(t));
+    for (const w of taskWaiters.get(taskId) ?? []) w.resolve();
+    taskWaiters.delete(taskId);
+    await new Promise(r => setTimeout(r, 10));
+  }
+
+  async function failTask(taskId: string, message: string) {
+    const t = tasks.get(taskId)!;
+    t.status = 'failed';
+    t.error = { code: 'run_error', message };
+    for (const l of taskListeners.get(taskId) ?? []) l(structuredClone(t));
+    for (const w of taskWaiters.get(taskId) ?? []) w.resolve();
+    taskWaiters.delete(taskId);
+    await new Promise(r => setTimeout(r, 10));
+  }
+
+  async function deactivate() {
+    abortController.abort();
+    for (const fn of cleanups.splice(0)) await fn();
+  }
+
+  return {
+    ctx,
+    handlers,
+    tasks,
+    emitted,
+    completeTask,
+    failTask,
+    deactivate,
+    getTools: () => registeredToolsFactory?.({ chatId: 'chat_1', agent: 'teacher' }) ?? [],
+  };
+}
+
+describe('Backend workflows, persistence, hybrid marking, versioning & agent guards', () => {
+  it('runs full exam lifecycle, protects solutions during active attempts, recovers across restarts and preserves historical exam versions', async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'examharness-test-'));
+    try {
+      const host1 = createMockBackendHost(tmpDir);
+      activate(host1.ctx);
+
+      const call = async <T = any>(op: string, input: unknown = {}): Promise<T> =>
+        await (host1.handlers.get(op)!(input) as Promise<T>);
+
+      // Load Computer Systems example fixtures
+      let snap: AppSnapshot = await call('load-example-fixtures');
+      assert.equal(snap.subjects.length, 1);
+      assert.equal(snap.exams.length, 2);
+
+      const subjectId = snap.subjects[0]!.id;
+      const mixedExam = snap.exams[1]!; // Mixed objective + written + programming
+
+      // Duplicate document import check
+      const imp1 = await call('import-document', {
+        subjectId,
+        name: 'slides.md',
+        kind: 'lecture-slides',
+        markdown: '# Cache Architecture\nWrite-back with write-allocate.',
+        notices: [],
+      });
+      assert.equal(imp1.duplicate, false);
+      const imp2 = await call('import-document', {
+        subjectId,
+        name: 'slides-copy.md',
+        kind: 'lecture-slides',
+        markdown: '# Cache Architecture\nWrite-back with write-allocate.',
+        notices: [],
+      });
+      assert.equal(imp2.duplicate, true);
+      assert.equal(imp2.state.documents.length, 1);
+
+      // Start an exam-mode attempt on Mixed Exam
+      const started = await call<{ state: AppSnapshot; attemptId: string }>('start-attempt', {
+        examId: mixedExam.id,
+        mode: 'exam',
+      });
+      const attemptId = started.attemptId;
+      const clientAttempt = started.state.attempts.find(a => a.id === attemptId)!;
+
+      // Verify solution & rubric redaction while attempt is in-progress!
+      const clientQs = questionsOf(clientAttempt.exam);
+      const choiceQ = clientQs.find(q => q.type === 'multiple-choice')!;
+      assert.equal(choiceQ.type, 'multiple-choice');
+      if (choiceQ.type === 'multiple-choice') {
+        assert.deepEqual(choiceQ.correctOptionIds, []);
+      }
+      assert.equal(choiceQ.rubric.exemplar, '');
+      assert.equal(choiceQ.hint, '');
+
+      // Verify Exam Library also locks & redacts the active paper and refuses edits mid-exam
+      const lockedExamSummary = started.state.exams.find(e => e.id === mixedExam.id)!;
+      assert.equal(lockedExamSummary.hasActiveExamAttempt, true);
+      await assert.rejects(
+        async () => call('save-exam', { subjectId, examId: mixedExam.id, version: mixedExam.latestVersion }),
+        /in progress/i,
+      );
+
+      // Verify teaching agent tool refuses leaking solutions/results while attempt is in-progress
+      const tools = host1.getTools();
+      const resultsTool = tools.find(t => t.name === 'examharness_get_attempt_results')!;
+      await assert.rejects(
+        () => resultsTool.execute('tc1', { attemptId }),
+        /in progress/i,
+      );
+
+      // Save answers for objective numerical Q3 (answer 3.6) and written Q6
+      const numQ = clientQs.find(q => q.number === '3')!;
+      const shortQ = clientQs.find(q => q.number === '6')!;
+      await call('save-response', {
+        attemptId,
+        questionId: numQ.id,
+        answer: { kind: 'number', raw: '3.6', value: 3.6 },
+        flagged: true,
+        elapsedDeltaMs: 14_500,
+      });
+      await call('save-response', {
+        attemptId,
+        questionId: shortQ.id,
+        answer: { kind: 'text', text: 'If the ISR preempts the holder on a single core and spins on the lock, the holder can never run to release it.' },
+        flagged: false,
+        elapsedDeltaMs: 42_000,
+      });
+
+      // Simulate application restart mid-examination!
+      await host1.deactivate();
+
+      const host2 = createMockBackendHost(tmpDir);
+      activate(host2.ctx);
+      const call2 = async <T = any>(op: string, input: unknown = {}): Promise<T> =>
+        await (host2.handlers.get(op)!(input) as Promise<T>);
+
+      const recoveredSnap: AppSnapshot = await call2('get-state');
+      const recoveredAttempt = recoveredSnap.attempts.find(a => a.id === attemptId)!;
+      assert.equal(recoveredAttempt.status, 'in-progress');
+      assert.equal(recoveredAttempt.responses[numQ.id]?.flagged, true);
+      assert.equal(recoveredAttempt.responses[numQ.id]?.timeSpentMs, 14_500);
+
+      // Submit attempt -> deterministic questions marked immediately, semantic questions dispatch AI worker tasks
+      const postSubmit: AppSnapshot = await call2('submit-attempt', { attemptId });
+      const submittedAttempt = postSubmit.attempts.find(a => a.id === attemptId)!;
+      assert.equal(submittedAttempt.results[numQ.id]?.awarded, 4);
+      assert.equal(submittedAttempt.results[numQ.id]?.method, 'deterministic');
+      // Unanswered written/programming questions scored 0 deterministically without wasting LLM calls!
+      const extQ = clientQs.find(q => q.number === '7')!;
+      assert.equal(submittedAttempt.results[extQ.id]?.method, 'unanswered');
+      assert.equal(submittedAttempt.results[extQ.id]?.awarded, 0);
+      // Only answered semantic question Q6 started an AI marking worker!
+      assert.equal(host2.tasks.size, 1);
+
+      const [markingTaskId] = [...host2.tasks.keys()];
+      // Simulate first AI marking failure, then retry without duplication
+      await host2.failTask(markingTaskId!, 'Provider rate limit');
+      let afterFail: AppSnapshot = await call2('get-state');
+      assert.ok(afterFail.attempts.find(a => a.id === attemptId)!.results[shortQ.id]?.error);
+
+      await call2('retry-marking', { attemptId, questionId: shortQ.id });
+      const retryTasks = [...host2.tasks.values()].filter(t => t.status === 'running');
+      assert.equal(retryTasks.length, 1);
+
+      await host2.completeTask(retryTasks[0]!.id, {
+        awardedMarks: 5,
+        maxMarks: 5,
+        criteria: [
+          { description: 'Identifies preemption while lock is held by interrupted thread', awarded: 2, max: 2, comment: 'Clear' },
+          { description: 'Explains that on a single core the interrupted holder cannot run to release the lock while the ISR spins', awarded: 3, max: 3, comment: 'Exact' },
+        ],
+        explanation: 'Complete and accurate uniprocessor deadlock analysis.',
+        missing: [],
+        misconceptions: [],
+        improvements: [],
+        conceptIds: ['n_cache'],
+        manualReviewAdvised: false,
+      });
+
+      const markedSnap: AppSnapshot = await call2('get-state');
+      const markedAttempt = markedSnap.attempts.find(a => a.id === attemptId)!;
+      assert.equal(markedAttempt.status, 'marked');
+      assert.equal(markedAttempt.results[shortQ.id]?.awarded, 5);
+      assert.equal(markedAttempt.results[shortQ.id]?.provisional, true);
+
+      // Manual mark override + audit trail
+      const overriddenSnap: AppSnapshot = await call2('override-mark', {
+        attemptId,
+        questionId: shortQ.id,
+        awarded: 4.5,
+        reason: 'Minor terminology slip',
+      });
+      const overriddenRes = overriddenSnap.attempts.find(a => a.id === attemptId)!.results[shortQ.id]!;
+      assert.equal(overriddenRes.awarded, 4.5);
+      assert.equal(overriddenRes.method, 'manual');
+      assert.equal(overriddenRes.provisional, false);
+      assert.equal(overriddenRes.overrides.length, 1);
+      assert.equal(overriddenRes.overrides[0]?.previousAwarded, 5);
+
+      // Now edit the examination -> must create Version 2 while leaving the historical attempt untouched!
+      const editedVersion = structuredClone(mixedExam.latestVersion);
+      editedVersion.title = 'Mixed Paper — Revised Edition';
+      editedVersion.sections[0]!.questions.pop();
+      const savedEdit = await call2<{ state: AppSnapshot; examId: string }>('save-exam', {
+        subjectId,
+        examId: mixedExam.id,
+        version: editedVersion,
+      });
+      const updatedExamSummary = savedEdit.state.exams.find(e => e.id === mixedExam.id)!;
+      assert.equal(updatedExamSummary.versionCount, 2);
+      assert.equal(updatedExamSummary.latestVersion.versionNumber, 2);
+
+      const historicalAttempt = savedEdit.state.attempts.find(a => a.id === attemptId)!;
+      assert.equal(historicalAttempt.exam.versionNumber, 1);
+      assert.notEqual(historicalAttempt.exam.title, 'Mixed Paper — Revised Edition');
+
+      // Now that the attempt is marked and no active exam is running, the teaching agent can inspect results
+      const agentTools2 = host2.getTools();
+      const resOut = await agentTools2.find(t => t.name === 'examharness_get_attempt_results')!.execute('tc2', { attemptId });
+      assert.match(resOut.content[0]!.text, /Complete and accurate/);
+
+      await host2.deactivate();
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it('auto-submits expired timed exam attempts and handles AI generation + draft review end-to-end', async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'examharness-timer-'));
+    try {
+      let now = 1_765_000_000_000;
+      const host = createMockBackendHost(tmpDir);
+      const store = openStore(tmpDir);
+      const service = createExamHarnessService(host.ctx, store, () => now);
+
+      service.loadExampleFixtures();
+      const snap0 = service.snapshot(now);
+      const subjectId = snap0.subjects[0]!.id;
+      const mcqExamId = snap0.exams[0]!.id;
+
+      // Start 120-minute exam
+      const { attemptId } = service.startAttempt({ examId: mcqExamId, mode: 'exam' }, now);
+      // Advance clock past deadline (121 minutes)
+      now += 121 * 60_000;
+      const snapAfterExpiry = service.snapshot(now);
+      const expiredAttempt = snapAfterExpiry.attempts.find(a => a.id === attemptId)!;
+      assert.equal(expiredAttempt.status, 'marked');
+      assert.equal(expiredAttempt.autoSubmitted, true);
+
+      // AI exam generation -> review draft -> accept
+      const gen = await service.startExamGeneration({
+        subjectId,
+        questionCount: 2,
+        totalMarks: 8,
+      });
+      assert.ok(gen.jobId);
+      const [genTaskId] = [...host.tasks.keys()];
+      await host.completeTask(genTaskId!, {
+        title: 'AI Generated Digital Logic Quiz',
+        durationMinutes: 20,
+        sections: [{
+          title: 'Section A',
+          questions: [
+            {
+              number: '1',
+              type: 'single-choice',
+              prompt: 'What is A + A·B equal to by absorption?',
+              marks: 4,
+              topic: 'Digital logic',
+              options: ['A', 'B', 'A·B', '1'],
+              correctOptions: [0],
+            },
+            {
+              number: '2',
+              type: 'numerical',
+              prompt: 'How many rows are in a 4-input truth table?',
+              marks: 4,
+              topic: 'Digital logic',
+              numericAnswer: 16,
+              tolerance: 0,
+            },
+          ],
+        }],
+      });
+
+      const snapWithDraft = service.snapshot(now);
+      const job = snapWithDraft.jobs.find(j => j.id === gen.jobId)!;
+      assert.equal(job.status, 'succeeded');
+      assert.ok(job.draft);
+
+      const accepted = service.acceptJobDraft({ jobId: job.id, version: job.draft });
+      assert.equal(accepted.state.exams.length, 3);
+
+      service.dispose();
+      await host.deactivate();
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+});
+
+
+describe('Embedded chatbot generation', () => {
+  it('creates subjects and exams with attached grounding, persists history, and handles cancellation and failures', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'examharness-chat-'));
+    const host = createMockBackendHost(dir);
+    const service = createExamHarnessService(host.ctx, openStore(dir));
+    try {
+      await assert.rejects(service.sendChatMessage({ text: ' ' }), /Type instructions/);
+      const sent = await service.sendChatMessage({
+        text: 'Create a Computer Systems subject and an exam from these notes.',
+        attachments: [{ name: 'Notes.md', kind: 'other', markdown: 'Caches exploit locality.' }],
+      });
+      const task = [...host.tasks.values()].at(-1)!;
+      assert.equal(task.definitionId, 'examharness-chat-builder-v1');
+      assert.equal(sent.state.chatMessages.at(-1)!.status, 'running');
+      service.loadExampleFixtures();
+      await host.completeTask(task.id, {
+        reply: 'Created your revision material.',
+        subjects: [{ name: 'Chat Systems', topics: [{ name: 'Caches' }] }],
+        exams: [{ title: 'Chat mock', subjectName: 'Chat Systems', sections: [{ title: 'Caches', questions: [{ type: 'numerical', prompt: 'How many bytes in 1 KiB?', marks: 1, numericAnswer: 1024, tolerance: 0 }] }] }],
+      });
+      const snap = service.snapshot();
+      const message = snap.chatMessages.find(m => m.id === sent.messageId)!;
+      assert.equal(message.status, 'succeeded');
+      assert.equal(message.createdSubjects.length, 1);
+      assert.equal(message.createdExams.length, 1);
+      assert.equal(message.importedDocuments.length, 1);
+      assert.ok(snap.exams.some(e => e.id === message.createdExams[0]!.id));
+      assert.equal(openStore(dir).get().chatMessages.length, 2);
+
+      const cancelled = await service.sendChatMessage({ text: 'Create another exam.' });
+      service.cancelChatMessage({ messageId: cancelled.messageId });
+      assert.equal(service.snapshot().chatMessages.at(-1)!.status, 'cancelled');
+      const failed = await service.sendChatMessage({ text: 'Try again.' });
+      await host.failTask([...host.tasks.values()].at(-1)!.id, 'Provider unavailable');
+      const failure = service.snapshot().chatMessages.find(m => m.id === failed.messageId)!;
+      assert.equal(failure.status, 'failed');
+      assert.match(failure.error!, /Provider unavailable/);
+      service.clearChatHistory();
+      assert.equal(service.snapshot().chatMessages.length, 0);
+      assert.ok(service.snapshot().exams.some(e => e.id === message.createdExams[0]!.id));
+    } finally {
+      await host.deactivate();
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
