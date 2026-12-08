@@ -1,9 +1,9 @@
 import type { ButtonProps, WidgetHandle } from '../backend/host.ts';
 import type { AppSnapshot, ChatMessageView } from '../core/dto.ts';
-import { DOCUMENT_KINDS, type DocumentKind } from '../core/types.ts';
+import { type DocumentKind } from '../core/types.ts';
 import { randomId } from '../core/ids.ts';
 import {
-  checkboxRow, clear, el, errMsg, fmtDateTime, lifetime, type UiHelpers,
+  clear, el, errMsg, fmtDateTime, lifetime, type UiHelpers,
 } from './dom.ts';
 
 const KIND_LABELS: Record<string, string> = {
@@ -26,21 +26,6 @@ interface QueuedAttachment {
   notices: string[];
 }
 
-const STARTER_PROMPTS: readonly { label: string; template: string }[] = [
-  {
-    label: 'Create subject + mock exam from pasted syllabus',
-    template: 'Create a new subject and a 6-question mixed mock examination (single-choice, numerical, short-text and extended-text) based on this syllabus data:\n\nSubject: \nExam date: \nTarget grade: A\nTopics & notes:\n- ',
-  },
-  {
-    label: 'Generate exam from pasted lecture notes',
-    template: 'Using the data below, create or update the relevant subject topics and generate an 8-question practice examination testing conceptual understanding and problem-solving:\n\n',
-  },
-  {
-    label: 'Build quick revision quiz on specific topics',
-    template: 'Generate a focused 5-question revision paper (with step-by-step marking rubrics) based on the following key concepts and formulas:\n\n',
-  },
-];
-
 function threadSignature(snap: AppSnapshot): string {
   return snap.chatMessages
     .map(m => `${m.id}:${m.status}:${m.activity ?? ''}:${m.text.length}:${m.error ?? ''}:${m.createdSubjects.length}:${m.createdExams.length}`)
@@ -56,78 +41,39 @@ export function renderChatbot(
   signal: AbortSignal,
 ): { trySyncChatbot(next: AppSnapshot): boolean } {
   let snap = initialSnap;
-  let selectedSubjectId: string = snap.subjects.some(s => s.id === ui.route.subjectId)
+  const selectedSubjectId: string = snap.subjects.some(s => s.id === ui.route.subjectId)
     ? (ui.route.subjectId ?? '')
     : '';
   const queuedAttachments: QueuedAttachment[] = [];
   let convertingFiles = false;
 
-  // 1. Header & Context Controls
-  const headerPanel = el('section', 'eh-panel');
-  const headTop = el('div', 'eh-spread');
-  const titleWrap = el('div');
-  titleWrap.append(
-    el('h2', 'eh-h2', 'Chatbot — Generate Subjects & Examinations'),
-    el('p', 'eh-muted', 'Type instructions, paste syllabuses, lecture notes or sample questions, or attach files to automatically generate subjects, syllabus topics and ready-to-sit examinations.'),
-  );
-  const headActions = el('div', 'eh-row');
-  const clearBtnHandle: WidgetHandle<ButtonProps> = ui.button(headActions, 'Clear Chat', async () => {
+  // Keep the composer mounted across progress updates to preserve drafts and files.
+  const header = el('div', 'eh-spread eh-chat-header');
+  header.append(el('h2', 'eh-h2', 'Chatbot'));
+  const clearBtnHandle: WidgetHandle<ButtonProps> = ui.button(header, 'Clear chat', async () => {
     await ui.mutate('clear-chat-history', {}, signal);
   }, signal, { variant: 'ghost', disabled: snap.chatMessages.length === 0 });
-  headTop.append(titleWrap, headActions);
+  container.append(header);
 
-  const controlsBar = el('div', 'eh-spread eh-mt-sm eh-chat-controls');
-  const targetWrap = el('label', 'eh-row');
-  targetWrap.append(el('span', 'eh-label', 'Target subject:'));
-  const subjectSelect = el('select', 'eh-input eh-select-wide');
-  subjectSelect.setAttribute('aria-label', 'Target subject context');
-  subjectSelect.addEventListener('change', () => {
-    selectedSubjectId = subjectSelect.value;
-    ui.route.subjectId = selectedSubjectId || null;
-  }, { signal });
-  targetWrap.append(subjectSelect);
-
-  const includeDocsCheck = checkboxRow(
-    controlsBar,
-    'Ground on existing subject documents & knowledge graph',
-    true,
-  );
-  controlsBar.prepend(targetWrap);
-  headerPanel.append(headTop, controlsBar);
-  container.append(headerPanel);
-
-  // 2. Conversation Thread Panel
-  const threadPanel = el('section', 'eh-panel eh-chat-thread');
+  const threadPanel = el('section', 'eh-chat-thread');
   threadPanel.setAttribute('aria-live', 'polite');
+  threadPanel.setAttribute('aria-label', 'Conversation');
   container.append(threadPanel);
 
-  // 3. Composer Panel (kept mounted across worker progress ticks so typed input is preserved)
-  const composerPanel = el('section', 'eh-panel eh-chat-composer eh-stack-sm');
-  const inputLabel = el('label', 'eh-field');
-  inputLabel.append(el('span', 'eh-label', 'Message & study data (syllabus, notes, topics, equations or instructions)'));
-  const inputArea = el('textarea', 'eh-input eh-chat-textarea');
-  inputArea.rows = 5;
-  inputArea.placeholder = 'e.g. "Here is my Distributed Systems syllabus: Consensus & Raft (35%), Replication (30%), Logical Clocks (20%), Fault Tolerance (15%). Exam date 2027-05-20, target grade First (A). Create this subject and generate a 10-question mock exam with MCQs, numerical and extended written questions."';
-  inputLabel.append(inputArea);
-  composerPanel.append(inputLabel);
+  const composerPanel = el('section', 'eh-chat-composer eh-stack-sm');
+  const inputArea = el('textarea', 'eh-chat-textarea');
+  inputArea.rows = 3;
+  inputArea.setAttribute('aria-label', 'Message');
+  inputArea.placeholder = 'Ask to create subjects or exams. Paste notes or drop files here…';
+  composerPanel.append(inputArea);
 
-  // File attachment bar
-  const attachCard = el('div', 'eh-subcard eh-stack-xs');
-  const attachRow = el('div', 'eh-row');
-  const kindSelect = el('select', 'eh-input eh-select-inline');
-  kindSelect.setAttribute('aria-label', 'Attachment category');
-  for (const k of DOCUMENT_KINDS) {
-    const opt = el('option', undefined, KIND_LABELS[k] ?? k);
-    opt.value = k;
-    if (k === 'syllabus') opt.selected = true;
-    kindSelect.append(opt);
-  }
   const fileInput = el('input');
   fileInput.type = 'file';
   fileInput.multiple = true;
+  fileInput.hidden = true;
   fileInput.accept = '.pdf,.md,.markdown,.txt,application/pdf,text/plain,text/markdown';
   const convertStatus = el('span', 'eh-muted');
-
+  convertStatus.setAttribute('role', 'status');
   const attachChipsHost = el('div', 'eh-row eh-chat-attachments');
   let attachScope = lifetime(signal);
 
@@ -144,7 +90,6 @@ export function renderChatbot(
       const chip = el('div', 'eh-chat-chip eh-row');
       chip.append(
         el('strong', undefined, att.name),
-        el('span', 'eh-muted', `${KIND_LABELS[att.kind] ?? att.kind} · ${(att.markdown.length / 1000).toFixed(1)}k chars`),
       );
       ui.button(chip, 'Remove', () => {
         queuedAttachments.splice(idx, 1);
@@ -155,16 +100,18 @@ export function renderChatbot(
     });
   };
 
-  ui.button(attachRow, 'Attach File(s)', async () => {
-    const files = fileInput.files ? Array.from(fileInput.files) : [];
-    if (!files.length) {
-      ui.setFlash('Choose one or more PDF, Markdown or plain-text files to attach.', 'error');
+  const addFiles = async (files: File[]) => {
+    if (convertingFiles || signal.aborted) return;
+    const supported = files.filter(file => /\.(pdf|md|markdown|txt)$/i.test(file.name));
+    if (supported.length !== files.length) ui.setFlash('Use PDF, Markdown or text files.', 'error');
+    if (queuedAttachments.length + supported.length > 8) {
+      ui.setFlash('Attach up to 8 files per message.', 'error');
       return;
     }
     convertingFiles = true;
     syncButtonStates();
     try {
-      for (const file of files) {
+      for (const file of supported) {
         convertStatus.textContent = `Converting ${file.name}…`;
         const converted = await ui.ctx.documents.toMarkdown(file, { signal });
         if (signal.aborted) return;
@@ -172,7 +119,7 @@ export function renderChatbot(
         queuedAttachments.push({
           id: randomId(),
           name: converted.name || file.name,
-          kind: kindSelect.value as DocumentKind,
+          kind: 'other',
           markdown: converted.markdown,
           notices: converted.notices,
         });
@@ -185,20 +132,39 @@ export function renderChatbot(
       if (!signal.aborted) ui.setFlash(errMsg(err), 'error');
     } finally {
       convertingFiles = false;
-      if (!signal.aborted) syncButtonStates();
+      if (!signal.aborted) { renderQueuedAttachments(); syncButtonStates(); }
     }
-  }, signal, { variant: 'outline' });
-
-  attachRow.prepend(kindSelect, fileInput);
-  attachRow.append(convertStatus);
-  const saveDocsCheck = checkboxRow(attachCard, 'Save attached files as grounding documents on the subject', true);
-  attachCard.prepend(attachRow, attachChipsHost);
+  };
+  fileInput.addEventListener('change', () => {
+    void addFiles(Array.from(fileInput.files ?? []));
+  }, { signal });
+  let dragDepth = 0;
+  composerPanel.addEventListener('dragenter', event => {
+    event.preventDefault();
+    dragDepth++;
+    composerPanel.classList.add('is-dragging');
+  }, { signal });
+  composerPanel.addEventListener('dragover', event => {
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
+  }, { signal });
+  composerPanel.addEventListener('dragleave', event => {
+    event.preventDefault();
+    if (--dragDepth <= 0) composerPanel.classList.remove('is-dragging');
+  }, { signal });
+  composerPanel.addEventListener('drop', event => {
+    event.preventDefault();
+    dragDepth = 0;
+    composerPanel.classList.remove('is-dragging');
+    void addFiles(Array.from(event.dataTransfer?.files ?? []));
+  }, { signal });
   renderQueuedAttachments();
-  composerPanel.append(attachCard);
-
-  // Send row
+  composerPanel.append(attachChipsHost, fileInput);
   const sendBar = el('div', 'eh-spread');
-  sendBar.append(el('span', 'eh-muted', 'Uses your configured LearnHarness model (may incur provider cost). Press Ctrl/Cmd + Enter to send.'));
+  const attachActions = el('div', 'eh-row');
+  const attachBtnHandle = ui.button(attachActions, 'Attach', () => fileInput.click(), signal, { variant: 'ghost' });
+  attachActions.append(convertStatus);
+  sendBar.append(attachActions);
   const sendBtns = el('div', 'eh-row');
 
   const hasInFlightTurn = () => snap.chatMessages.some(m => m.role === 'assistant' && (m.status === 'queued' || m.status === 'running'));
@@ -219,8 +185,8 @@ export function renderChatbot(
     const res = await ui.mutate<{ state: AppSnapshot; messageId: string }>('send-chat-message', {
       text,
       subjectId: selectedSubjectId || null,
-      includeSubjectDocuments: includeDocsCheck.checked,
-      saveAttachmentsAsDocuments: saveDocsCheck.checked,
+      includeSubjectDocuments: true,
+      saveAttachmentsAsDocuments: true,
       attachments: attachmentsPayload,
     }, signal);
     if (res) {
@@ -233,7 +199,7 @@ export function renderChatbot(
 
   const sendBtnHandle: WidgetHandle<ButtonProps> = ui.button(
     sendBtns,
-    'Send & Generate',
+    'Send',
     submitMessage,
     signal,
     { variant: 'default' },
@@ -249,28 +215,12 @@ export function renderChatbot(
     }
   }, { signal });
 
-  function syncSubjectDropdown() {
-    if (selectedSubjectId && !snap.subjects.some(s => s.id === selectedSubjectId)) {
-      selectedSubjectId = '';
-    }
-    clear(subjectSelect);
-    const autoOpt = el('option', undefined, 'Auto — Create new or match existing subject');
-    autoOpt.value = '';
-    if (!selectedSubjectId) autoOpt.selected = true;
-    subjectSelect.append(autoOpt);
-    for (const sub of snap.subjects) {
-      const opt = el('option', undefined, `${sub.name} (${sub.topics.length} topics)`);
-      opt.value = sub.id;
-      if (sub.id === selectedSubjectId) opt.selected = true;
-      subjectSelect.append(opt);
-    }
-  }
-
   function syncButtonStates() {
     const busy = hasInFlightTurn() || convertingFiles;
+    attachBtnHandle.update({ disabled: convertingFiles });
     sendBtnHandle.update({
       disabled: busy,
-      label: hasInFlightTurn() ? 'Generating…' : 'Send & Generate',
+      label: hasInFlightTurn() ? 'Generating…' : 'Send',
     });
     clearBtnHandle.update({
       disabled: snap.chatMessages.length === 0 || hasInFlightTurn(),
@@ -291,23 +241,11 @@ export function renderChatbot(
     clear(threadPanel);
 
     if (!snap.chatMessages.length) {
-      const empty = el('div', 'eh-stack-sm eh-chat-empty');
-      empty.append(
-        el('h3', 'eh-h3', 'Start by providing your syllabus, notes or study data'),
-        el('p', 'eh-muted', 'Paste course outlines, lecture notes, topic breakdowns or past questions below — or attach PDF/Markdown/text files — and tell the chatbot what subjects and examinations to build.'),
-      );
-      const starters = el('div', 'eh-row');
-      for (const sp of STARTER_PROMPTS) {
-        ui.button(starters, sp.label, () => {
-          inputArea.value = sp.template;
-          inputArea.focus();
-        }, ts, { variant: 'outline' });
-      }
-      empty.append(starters);
-      threadPanel.append(empty);
+      threadPanel.hidden = true;
       return;
     }
 
+    threadPanel.hidden = false;
     const list = el('div', 'eh-stack-sm');
     for (const msg of snap.chatMessages) {
       list.append(renderMessageBubble(msg, ts));
@@ -454,14 +392,12 @@ export function renderChatbot(
     return card;
   }
 
-  syncSubjectDropdown();
   syncButtonStates();
   renderThread();
 
   return {
     trySyncChatbot(next: AppSnapshot): boolean {
       snap = next;
-      syncSubjectDropdown();
       syncButtonStates();
       renderThread();
       return true;

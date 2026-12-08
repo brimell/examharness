@@ -272,7 +272,7 @@
 .eh-banner,
 .eh-warning-box {
   border: 1px solid var(--border, rgba(128, 128, 128, 0.4));
-  border-left: 3px solid var(--foreground, currentColor);
+  border: 0;
   border-radius: 5px;
   padding: 10px 14px;
   font-size: 13px;
@@ -730,14 +730,22 @@ textarea.eh-input {
 }
 
 /* Embedded Chatbot */
-.eh-chat-controls {
-  padding-top: 10px;
-  border-top: 1px solid var(--border, rgba(128, 128, 128, 0.22));
+.eh-chat-composer {
+  border: 1px solid var(--border, rgba(128, 128, 128, 0.28));
+  border-radius: 16px;
+  padding: 12px;
+  transition: border-color 120ms ease, background-color 120ms ease;
 }
-
+.eh-chat-composer:focus-within,
+.eh-chat-composer.is-dragging {
+  border-color: var(--foreground, currentColor);
+}
+.eh-chat-composer.is-dragging {
+  background: var(--muted, rgba(128, 128, 128, 0.12));
+}
 .eh-chat-thread {
   max-height: 460px;
-  min-height: 180px;
+  padding: 8px 0;
   overflow-y: auto;
 }
 
@@ -756,7 +764,7 @@ textarea.eh-input {
 }
 
 .eh-chat-msg.is-assistant {
-  border-left: 3px solid var(--foreground, currentColor);
+  border: 0;
 }
 
 .eh-chat-msg-head {
@@ -765,7 +773,17 @@ textarea.eh-input {
 }
 
 .eh-chat-textarea {
-  min-height: 105px;
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 100px;
+  max-height: 320px;
+  resize: vertical;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
   line-height: 1.5;
 }
 

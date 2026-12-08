@@ -41,9 +41,9 @@ It combines realistic mock examinations, syllabus and past-paper management, hyb
 
 ## Generate subjects and exams with the chatbot
 
-Open **Chatbot**, paste your syllabus or notes, and describe what you want: “Create a Biology subject from these notes and generate a 20-question, 45-minute mock exam.” You can also attach PDF, Markdown, or text files. Generation uses your configured LearnHarness model and may incur provider costs.
+Open **Chatbot**, paste your syllabus or notes, and describe what you want: “Create a Biology subject from these notes and generate a 20-question, 45-minute mock exam.” Drop PDF, Markdown, or text files into the message box, or use **Attach**. Press Ctrl/Cmd + Enter or **Send**. Generation uses your configured LearnHarness model and may incur provider costs.
 
-Select an existing subject to add material to it, or leave the target unset to create subjects. Enable existing subject documents to ground the request in saved material. Attached files can optionally be saved as subject documents. Successful replies link to the generated subjects and examinations in the Exam Library.
+Describe which subject to create or update in your message. When opened from a subject, the chat uses that subject and its saved documents as context. Attached files are saved as grounding documents when material is generated. Successful replies link to the generated subjects and examinations in the Exam Library.
 
 Use **Cancel** to stop an active request. Failed requests display an error; send a new message to retry. Clearing chat history preserves saved subjects, documents, and exams.
 
