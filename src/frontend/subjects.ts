@@ -1,3 +1,4 @@
+import { importKnownTopics } from './known-topics.ts';
 import { knowledgeExtractionButton, syllabusCoverageButton } from './knowledge.ts';
 import type { AppSnapshot } from '../core/dto.ts';
 import { DOCUMENT_KINDS, type GradeBoundary, type Subject, type SyllabusTopic } from '../core/types.ts';
@@ -328,8 +329,18 @@ export function renderSubjects(container: HTMLElement, snap: AppSnapshot, ui: Ui
     const topicCheckboxes: HTMLInputElement[] = [];
     const saveKnown = async (topics: Subject['topics']) => {
       for (const checkbox of [selectAll, ...topicCheckboxes]) checkbox.disabled = true;
-      const result = await ui.mutate('save-subject', { ...subject, topics }, signal);
-      if (!result && !signal.aborted) {
+      let saved = false;
+      try {
+        if (topics.some(topic => topic.alreadyKnown && !subject.topics.find(previous => previous.id === topic.id)?.alreadyKnown)) {
+          ui.setFlash('Adding known topics to the knowledge graph…');
+        }
+        await importKnownTopics(subject, topics, signal);
+        if (signal.aborted) return;
+        saved = Boolean(await ui.mutate('save-subject', { ...subject, topics }, signal));
+      } catch (error) {
+        if (!signal.aborted) ui.setFlash(errMsg(error), 'error');
+      }
+      if (!saved && !signal.aborted) {
         resetSelectAll();
         topicCheckboxes.forEach((checkbox, index) => {
           checkbox.checked = subject.topics[index]!.alreadyKnown === true;
