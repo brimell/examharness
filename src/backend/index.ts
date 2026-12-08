@@ -2,12 +2,14 @@ import type { BackendContext } from './host.ts';
 import { openStore } from './store.ts';
 import { createExamHarnessService } from './service.ts';
 import { registerAgentIntegration } from './agent-tools.ts';
+import { registerSyllabusCoverage } from './syllabus-coverage.ts';
 
 export function activate(ctx: BackendContext): () => void {
   const store = openStore(ctx.dataDirectory);
   const service = createExamHarnessService(ctx, store);
   service.reconcile();
   registerAgentIntegration(ctx, service);
+  registerSyllabusCoverage(ctx, store, service);
 
   const handle = (name: string, fn: (input: unknown) => unknown) => {
     ctx.cleanup(ctx.handle(name, (input = {}) => {

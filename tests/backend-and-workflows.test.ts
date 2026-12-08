@@ -491,3 +491,45 @@ describe('Embedded chatbot generation', () => {
     }
   });
 });
+
+describe('Structured syllabus coverage workflow', () => {
+  it('scopes checks, returns structured results, rejects invalid references and cancels work', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'eh-coverage-'));
+    const host = createMockBackendHost(dir);
+    activate(host.ctx);
+    const call = async <T>(name: string, input: unknown = {}): Promise<T> => await host.handlers.get(name)!(input) as T;
+    try {
+      let snap = await call<AppSnapshot>('load-example-fixtures');
+      const original = snap.subjects[0]!;
+      snap = await call<AppSnapshot>('save-subject', { ...original, id: undefined, name: 'Second subject', topics: [{ ...original.topics[0]!, id: 'second_topic' }] });
+      const scoped = await call<{ taskId: string }>('start-syllabus-coverage', { subjectId: original.id });
+      const input = host.tasks.get(scoped.taskId)!.input as { elements: { id: string; subjectId: string }[] };
+      assert.ok(input.elements.length > original.topics.length);
+      assert.ok(input.elements.every(element => element.subjectId === original.id));
+      await host.completeTask(scoped.taskId, { items: [{ elementId: input.elements[0]!.id, status: 'partial', reason: 'Some learning objectives remain unsupported.', conceptIds: ['n_cache'] }] });
+      const result = await call<{ status: string; report: { items: { status: string; teachingPrompt: string }[] } }>('get-syllabus-coverage', scoped);
+      assert.equal(result.status, 'succeeded');
+      assert.equal(result.report.items[0]!.status, 'partial');
+      assert.match(result.report.items[0]!.teachingPrompt, /Computer Systems/);
+      assert.ok(result.report.items.slice(1).every(item => item.status === 'unknown'));
+      assert.deepEqual(await call('get-saved-syllabus-coverage', { subjectId: original.id }), result.report);
+      const reopenedHost = createMockBackendHost(dir);
+      activate(reopenedHost.ctx);
+      assert.deepEqual(await reopenedHost.handlers.get('get-saved-syllabus-coverage')!({ subjectId: original.id }), result.report);
+      await reopenedHost.deactivate();
+      const all = await call<{ taskId: string }>('start-syllabus-coverage', { subjectId: null });
+      const allInput = host.tasks.get(all.taskId)!.input as typeof input;
+      assert.equal(new Set(allInput.elements.map(element => element.subjectId)).size, 2);
+      await assert.rejects(host.completeTask(all.taskId, { items: [{ elementId: 'invented', status: 'missing', reason: 'Gap', conceptIds: [] }] }), /unknown or duplicate/);
+      await call('cancel-syllabus-coverage', all);
+      assert.equal((await call<{ status: string }>('get-syllabus-coverage', all)).status, 'cancelled');
+      await assert.rejects(call('start-syllabus-coverage', { subjectId: 'nonexistent' }), /No subjects/);
+      await assert.rejects(call('get-syllabus-coverage', { taskId: 'some-other-task' }), /not found/);
+      await call('save-subject', { ...original, name: 'Updated syllabus' });
+      assert.equal(await call('get-saved-syllabus-coverage', { subjectId: original.id }), null);
+    } finally {
+      await host.deactivate();
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

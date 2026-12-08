@@ -321,3 +321,53 @@ describe('Frontend lifecycle, 8-tab navigation and full-stack integration', () =
     }
   });
 });
+
+it('renders saved syllabus gaps as individual teaching actions and retains the report when opening fails', async () => {
+  installFakeDom();
+  const { openSyllabusCoverage } = await import('../src/frontend/syllabus-coverage.ts');
+  const { coverageReport, syllabusElements } = await import('../src/core/syllabus-coverage.ts');
+  const { createExampleFixtures } = await import('../src/core/fixtures.ts');
+  const subject = createExampleFixtures(1).subject;
+  const elements = syllabusElements([subject]).slice(0, 2);
+  const report = coverageReport({ items: [{ elementId: elements[0]!.id, status: 'partial', reason: 'Learn the remaining mechanism.', conceptIds: ['known'] }] }, elements, new Set(['known']), [], 1);
+  const body = new FakeElement('div');
+  const footer = new FakeElement('div');
+  const abort = new AbortController();
+  let error = '';
+  const originalFetch = globalThis.fetch;
+  const ui = {
+    ctx: { call: async (operation: string) => {
+      assert.equal(operation, 'get-saved-syllabus-coverage');
+      return report;
+    }, app: { openSession: () => assert.fail('Must not navigate when creation fails') } },
+    openModal: (_title: string, _signal: AbortSignal, build: any) => build({ body, footer, signal: abort.signal, setError: (text: string) => { error = text; } }),
+    button: (parent: FakeElement, label: string, onClick: () => Promise<void>, _signal: AbortSignal, options: any) => {
+      const button = new FakeElement('button');
+      button.textContent = label;
+      button.title = options.title;
+      button.addEventListener('click', () => { void onClick(); });
+      parent.append(button);
+      return { update() {}, dispose() {} };
+    },
+    badge: (parent: FakeElement, label: string) => parent.append(label),
+  } as unknown as import('../src/frontend/dom.ts').UiHelpers;
+  try {
+    openSyllabusCoverage(ui, abort.signal, subject);
+    await new Promise(resolve => setTimeout(resolve, 0));
+    assert.equal(error, null);
+    assert.match(body.textContent, /Partially covered/);
+    assert.match(body.textContent, /Coverage unknown/);
+    assert.match(body.textContent, /Learn the remaining mechanism/);
+    const actions = body.querySelectorAll('button');
+    assert.equal(actions.length, 2);
+    assert.ok(actions.every(button => button.title.includes('Open a new teaching page')));
+    globalThis.fetch = async () => new Response('Failure', { status: 500 });
+    actions[0]!.click();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    assert.match(body.textContent, /Could not create a teaching page/);
+    assert.equal(body.querySelectorAll('button').length, 2);
+  } finally {
+    abort.abort();
+    globalThis.fetch = originalFetch;
+  }
+});
