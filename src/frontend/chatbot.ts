@@ -26,6 +26,11 @@ interface QueuedAttachment {
   notices: string[];
 }
 
+export interface ChatbotDraft {
+  text: string;
+  attachments: QueuedAttachment[];
+}
+
 function threadSignature(snap: AppSnapshot): string {
   return snap.chatMessages
     .map(m => `${m.id}:${m.status}:${m.activity ?? ''}:${m.text.length}:${m.error ?? ''}:${m.createdSubjects.length}:${m.createdExams.length}`)
@@ -39,12 +44,13 @@ export function renderChatbot(
   initialSnap: AppSnapshot,
   ui: UiHelpers,
   signal: AbortSignal,
+  draft: ChatbotDraft,
 ): { trySyncChatbot(next: AppSnapshot): boolean } {
   let snap = initialSnap;
   const selectedSubjectId: string = snap.subjects.some(s => s.id === ui.route.subjectId)
     ? (ui.route.subjectId ?? '')
     : '';
-  const queuedAttachments: QueuedAttachment[] = [];
+  const queuedAttachments = draft.attachments;
   let convertingFiles = false;
 
   // Keep the composer mounted across progress updates to preserve drafts and files.
@@ -63,6 +69,10 @@ export function renderChatbot(
   const composerPanel = el('section', 'eh-chat-composer eh-stack-sm');
   const inputArea = el('textarea', 'eh-chat-textarea');
   inputArea.rows = 3;
+  inputArea.value = draft.text;
+  inputArea.addEventListener('input', () => {
+    draft.text = inputArea.value;
+  }, { signal });
   inputArea.setAttribute('aria-label', 'Message');
   inputArea.placeholder = 'Ask to create subjects or exams. Paste notes or drop files here…';
   composerPanel.append(inputArea);
@@ -190,6 +200,7 @@ export function renderChatbot(
       attachments: attachmentsPayload,
     }, signal);
     if (res) {
+      draft.text = '';
       inputArea.value = '';
       queuedAttachments.splice(0);
       renderQueuedAttachments();

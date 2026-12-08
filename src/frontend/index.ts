@@ -6,7 +6,7 @@ import {
 import { renderOverview } from './overview.ts';
 import { renderSubjects } from './subjects.ts';
 import { renderLibrary } from './library.ts';
-import { renderChatbot } from './chatbot.ts';
+import { renderChatbot, type ChatbotDraft } from './chatbot.ts';
 import { renderPractice } from './runner.ts';
 import { renderResults } from './results.ts';
 import { renderAnalytics } from './analytics-view.ts';
@@ -253,6 +253,8 @@ export function activate(ctx: FrontendContext): () => void {
       let tabScope: AbortController | null = null;
       let activeTabSync: ((next: AppSnapshot) => boolean) | null = null;
       let renderedTabKey = '';
+      // The draft outlives tab renders so navigation preserves unsent messages.
+      const chatbotDraft: ChatbotDraft = { text: '', attachments: [] };
 
       const setFlash = (text: string | null, kind: 'info' | 'error' = 'info') => {
         if (mountScope.signal.aborted) return;
@@ -326,7 +328,7 @@ export function activate(ctx: FrontendContext): () => void {
             renderLibrary(main, snapshot, ui, tabScope.signal);
             break;
           case 'chatbot': {
-            const ctrl = renderChatbot(main, snapshot, ui, tabScope.signal);
+            const ctrl = renderChatbot(main, snapshot, ui, tabScope.signal, chatbotDraft);
             activeTabSync = ctrl.trySyncChatbot;
             break;
           }
