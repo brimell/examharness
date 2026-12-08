@@ -65,7 +65,12 @@ it('expands saved selected topic objectives and course materials before native e
     cleanup() {},
     handle(name: string, handler: (input: unknown) => unknown) { handlers.set(name, handler); return () => {}; },
     workers: {
-      register() { return () => {}; },
+      register(definition: { instructions: string }) {
+        assert.ok(definition.instructions.includes('calling submit_result'));
+        assert.ok(definition.instructions.includes('Plain final text is not task completion'));
+        assert.ok(!definition.instructions.includes('Do not use tools'));
+        return () => {};
+      },
       start(_id: string, options: { prompt: string }) { prompt = options.prompt; return { id: 'task' }; },
       async wait() {},
       get() { return { status: 'succeeded', result: { concepts: [
