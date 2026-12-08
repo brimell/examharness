@@ -77,7 +77,7 @@ npm run build
 
 ### Option C — Install a prebuilt release archive
 
-Run `npm run package` to emit `releases/examharness-0.1.0.zip` (containing `examharness/dist/*`), or extract a release ZIP so its built files occupy `<plugins-directory>/examharness/dist/manifest.json` alongside `main.js`, `backend.cjs` and `styles.css`.
+Run `npm run package` to emit `releases/examharness-<version>.zip` (containing `examharness/dist/*`), or extract a release ZIP so its built files occupy `<plugins-directory>/examharness/dist/manifest.json` alongside `main.js`, `backend.cjs` and `styles.css`.
 
 ---
 
@@ -119,6 +119,7 @@ npm test            # Node built-in test runner over tests/*.test.ts
 npm run build       # Bundle dist/main.js, dist/backend.cjs, dist/styles.css, dist/manifest.json
 npm run check       # Run typecheck + lint + test + build
 npm run package     # Build community-catalog compatible ZIP in releases/
+npm run release     # Check, package and publish the committed version with GitHub CLI
 ```
 
 See [docs/architecture.md](./docs/architecture.md) for architectural and data-format details, and [CONTRIBUTING.md](./CONTRIBUTING.md) for contribution guidelines.
