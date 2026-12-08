@@ -538,20 +538,7 @@ function openGenerateModal(subject: Subject, snap: AppSnapshot, ui: UiHelpers, p
     cogField.append(cogGrid);
     body.append(cogField);
 
-    // Knowledge graph concepts override
-    let conceptIds = [...subject.conceptIds];
-    const kgField = el('div', 'eh-field');
-    kgField.append(el('span', 'eh-label', 'Target knowledge-graph concepts'));
-    const kgSlot = el('div');
-    const picker = bindHandle(
-      ui.ctx.ui.mountKnowledgePicker(kgSlot, {
-        value: conceptIds,
-        onChange(ids) { conceptIds = [...ids]; picker.update({ value: conceptIds }); },
-      }, { signal }),
-      signal,
-    );
-    kgField.append(kgSlot);
-    body.append(kgField);
+    body.append(el('p', 'eh-muted', 'Questions cover the full syllabus, including content not yet represented in your knowledge graph. Known concepts provide context and links.'));
 
     // Documents to ground on
     const subDocs = snap.documents.filter(d => d.subjectId === subject.id);
@@ -584,7 +571,6 @@ function openGenerateModal(subject: Subject, snap: AppSnapshot, ui: UiHelpers, p
         permittedResources: permIn.value,
         questionTypes: [...selectedTypes],
         cognitiveLevels: [...selectedCog],
-        conceptIds,
         documentIds: [...chosenDocs],
         focusWeaknesses: weakBox.checked,
         negativeMarking: {

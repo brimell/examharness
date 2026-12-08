@@ -13,6 +13,8 @@ ${INJECTION_GUARD}
 Requirements:
 - Test understanding, application and reasoning; avoid predominantly factual recall unless recall is requested.
 - Every question must be self-contained, unambiguous and answerable from the stated syllabus.
+- Cover the full requested syllabus, including topics and learning objectives not yet represented in the learner’s knowledge graph. Known concepts are context for linking and understanding prior knowledge, never a restriction on exam coverage.
+- Weight syllabus coverage as requested; weakness emphasis must not exclude other syllabus content. Use an empty conceptIds array when no supplied concept matches a question.
 - For choice questions give plausible distractors grounded in common misconceptions, and list correct options by zero-based index in correctOptions.
 - For numerical questions give numericAnswer and an absolute tolerance where rounding applies.
 - For written, mathematical and programming questions give an exemplar answer and marking criteria whose marks sum exactly to the question's marks.
@@ -58,7 +60,7 @@ export function generationPrompt(r: GenerationRequest): string {
     r.style && `Examination style: ${r.style}`,
     r.permittedResources && `Permitted resources: ${r.permittedResources}`,
     topics.length ? `Syllabus topics (name — weighting — objectives):\n${topics.map(t => `- ${t.name} — ${t.weight} — ${t.learningObjectives.join('; ') || t.description}`).join('\n')}\nDistribute marks roughly in proportion to weighting.` : '',
-    r.concepts.length ? `Knowledge-graph concepts you may target (cite by id in conceptIds):\n${r.concepts.map(c => `- ${c.id}: ${c.name} — ${c.statement}`).join('\n')}` : '',
+    r.concepts.length ? `Known knowledge-graph concepts for context and optional links (cite matching IDs in conceptIds; these do not limit syllabus coverage):\n${r.concepts.map(c => `- ${c.id}: ${c.name} — ${c.statement}`).join('\n')}` : '',
     r.weaknesses.length ? `Emphasise these previously observed weaknesses and misconceptions:\n${r.weaknesses.map(w => `- ${w}`).join('\n')}` : '',
     r.avoid.length ? `Do not repeat these existing questions:\n${r.avoid.map(a => `- ${a.slice(0, 200)}`).join('\n')}` : '',
     r.instructions && untrusted('learner_instructions', r.instructions),
@@ -81,7 +83,7 @@ Rules:
      - Automatically identify and link relevant LearnHarness knowledge-graph propositions using the subject, syllabus topics, learning objectives and supplied documents; do not wait for the learner to select concepts manually or request linking. Populate subject and topic \`conceptIds\` with the matching IDs. Preserve existing relevant links when updating. Link only valid IDs from the supplied graph list, never invent IDs or force unrelated matches; leave links empty when no relevant propositions exist.
   2. Generating examinations (populate \`exams\`):
      - Set \`subjectName\` (matching a subject in \`subjects\` or an existing subject) and \`subjectId\` when targeting an existing subject.
-     - Ground every question strictly in the provided data, syllabus topics, documents and knowledge-graph concepts.
+     - Ground every question in the provided syllabus and source material. Cover the full requested syllabus, including content not yet represented in the knowledge graph; known concepts provide context and optional links, never a restriction on coverage. Use empty \`conceptIds\` when no supplied concept matches.
      - Include a realistic mix of question formats requested by the learner (or a balanced set such as single-choice, numerical, short-text, extended-text, fill-blank, multi-part, programming, true-false, multiple-choice, math-expression).
      - Every question MUST be complete and ready to sit and mark:
        * Choice / true-false questions: >= 2 \`options\` and zero-based \`correctOptions\` (exactly 1 index for single-choice and true-false; >= 1 for multiple-choice).

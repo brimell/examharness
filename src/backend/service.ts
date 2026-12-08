@@ -1489,7 +1489,11 @@ export function createExamHarnessService(ctx: BackendContext, store: Store, cloc
     const sNow = store.get();
     const subNow = requireSubject(sNow, subject.id);
     const graph = safeGraph();
-    const selectedConceptSet = new Set(conceptIds.length ? conceptIds : subNow.conceptIds);
+    const selectedConceptSet = new Set([
+      ...subNow.conceptIds,
+      ...subNow.topics.flatMap(t => t.conceptIds),
+      ...conceptIds,
+    ]);
     const concepts = graph.propositions
       .filter(p => selectedConceptSet.has(p.id))
       .slice(0, 60)
