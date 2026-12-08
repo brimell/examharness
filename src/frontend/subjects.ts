@@ -1,4 +1,4 @@
-import { knowledgeExtractionButton } from './knowledge.ts';
+import { knowledgeExtractionButton, syllabusCoverageButton } from './knowledge.ts';
 import type { AppSnapshot } from '../core/dto.ts';
 import { DOCUMENT_KINDS, type GradeBoundary, type Subject, type SyllabusTopic } from '../core/types.ts';
 import { randomId } from '../core/ids.ts';
@@ -212,6 +212,7 @@ export function renderSubjects(container: HTMLElement, snap: AppSnapshot, ui: Ui
       link.addEventListener('click', () => ui.navigate({ subjectId: item.id }), { signal });
       title.append(link);
       heading.append(title);
+      syllabusCoverageButton(heading, ui, signal, item);
       ui.button(heading, 'View Subject', () => ui.navigate({ subjectId: item.id }), signal, { variant: 'outline' });
       summary.append(heading);
       if (item.description) summary.append(el('p', 'eh-muted', item.description));
@@ -246,6 +247,7 @@ export function renderSubjects(container: HTMLElement, snap: AppSnapshot, ui: Ui
     subject.description ? el('p', 'eh-muted', subject.description) : el('span'),
   );
   const headActions = el('div', 'eh-row');
+  syllabusCoverageButton(headActions, ui, signal, subject);
   ui.button(headActions, 'Edit Subject & Syllabus', () => openSubjectModal(subject, snap, ui, signal), signal);
   ui.button(headActions, 'Exam Library', () => ui.navigate({ tab: 'library', subjectId: subject.id }), signal);
   ui.button(headActions, 'Delete', () => {
