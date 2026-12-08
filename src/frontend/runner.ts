@@ -628,11 +628,8 @@ export function renderPractice(
     const empty = el('section', 'eh-panel eh-empty');
     empty.append(
       el('h3', 'eh-h3', 'No subjects or examinations yet'),
-      el('p', 'eh-muted', 'Load the Computer Systems example fixtures or create a subject and examination to begin practising.'),
+      el('p', 'eh-muted', 'Create a subject and examination to begin practising.'),
     );
-    const row = el('div', 'eh-row');
-    ui.button(row, 'Load Computer Systems Example', async () => { await ui.mutate('load-example-fixtures', {}, signal); }, signal, { variant: 'default' });
-    empty.append(row);
     container.append(empty);
     return { trySyncActiveAttempt: () => false };
   }

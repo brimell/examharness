@@ -184,12 +184,6 @@ export function renderSubjects(container: HTMLElement, snap: AppSnapshot, ui: Ui
   const actions = el('div', 'eh-row');
   ui.button(actions, 'New Subject', () => openSubjectModal(null, snap, ui, signal), signal, { variant: 'default' });
   ui.button(actions, 'Generate via Chatbot', () => ui.navigate({ tab: 'chatbot', subjectId: ui.route.subjectId }), signal, { variant: 'outline' });
-  if (!snap.subjects.some(s => s.name === 'Computer Systems')) {
-    ui.button(actions, 'Load Computer Systems Example', async () => {
-      const next = await ui.mutate('load-example-fixtures', {}, signal);
-      if (next && next.subjects[0]) ui.navigate({ subjectId: next.subjects[0].id });
-    }, signal);
-  }
   topBar.append(navigation, actions);
   container.append(topBar);
 

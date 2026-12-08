@@ -13,9 +13,6 @@ export function renderOverview(container: HTMLElement, snap: AppSnapshot, ui: Ui
     const actions = el('div', 'eh-row');
     ui.button(actions, 'Generate with Chatbot', () => ui.navigate({ tab: 'chatbot' }), signal, { variant: 'default' });
     ui.button(actions, 'Create Subject', () => ui.navigate({ tab: 'subjects' }), signal);
-    ui.button(actions, 'Load Computer Systems Example', async () => {
-      await ui.mutate('load-example-fixtures', {}, signal);
-    }, signal);
     ui.button(actions, 'Import Backup JSON', () => ui.navigate({ tab: 'settings' }), signal, { variant: 'ghost' });
     empty.append(actions);
     container.append(empty);

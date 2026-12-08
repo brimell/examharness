@@ -228,11 +228,6 @@ export function renderSettingsView(container: HTMLElement, snap: AppSnapshot, ui
   dataActions.append(importInput);
   ui.button(dataActions, 'Import JSON Bundle…', () => importInput.click(), signal, { variant: 'outline' });
 
-  ui.button(dataActions, 'Load Computer Systems Example Fixtures', async () => {
-    await ui.mutate('load-example-fixtures', {}, signal);
-    ui.setFlash('Loaded Computer Systems subject and two example examinations.', 'info');
-  }, signal);
-
   dataPanel.append(dataActions);
   container.append(dataPanel);
 }

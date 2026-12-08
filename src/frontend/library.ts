@@ -636,11 +636,10 @@ function openStartConditionsModal(exam: ExamSummaryView, defaultMode: 'exam' | '
 export function renderLibrary(container: HTMLElement, snap: AppSnapshot, ui: UiHelpers, signal: AbortSignal): void {
   if (!snap.subjects.length) {
     const empty = el('div', 'eh-panel eh-empty');
-    empty.append(el('h3', 'eh-h3', 'Create a subject first'), el('p', 'eh-muted', 'Examinations belong to a subject. Paste your syllabus/notes into the Chatbot to generate both subjects and examinations, create a subject manually, or load the Computer Systems fixture.'));
+    empty.append(el('h3', 'eh-h3', 'Create a subject first'), el('p', 'eh-muted', 'Examinations belong to a subject. Paste your syllabus/notes into the Chatbot to generate both subjects and examinations, or create a subject manually.'));
     const row = el('div', 'eh-row');
     ui.button(row, 'Generate via Chatbot', () => ui.navigate({ tab: 'chatbot' }), signal, { variant: 'default' });
     ui.button(row, 'Go to Subjects', () => ui.navigate({ tab: 'subjects' }), signal);
-    ui.button(row, 'Load Computer Systems Example', async () => { await ui.mutate('load-example-fixtures', {}, signal); }, signal);
     empty.append(row);
     container.append(empty);
     return;
