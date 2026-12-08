@@ -75,7 +75,7 @@ const coverageEvents = new EventTarget();
 export async function startSyllabusCoverage(ui: UiHelpers, signal: AbortSignal, subject?: Subject): Promise<void> {
   await ui.ctx.call('start-syllabus-coverage', { subjectId: subject?.id ?? null });
   coverageEvents.dispatchEvent(new Event('updated'));
-  if (!signal.aborted) ui.setFlash('Syllabus coverage check started. Results appear under Syllabus gaps on Overview or the subject page.');
+  if (!signal.aborted) ui.setFlash('Syllabus coverage check started. Results appear under Syllabus gaps on the subject page.');
 }
 
 /** Keep saved reports and running-check status on the page; navigation only ends observation. */

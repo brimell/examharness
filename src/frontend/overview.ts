@@ -1,7 +1,6 @@
-import { knowledgeExtractionButton, syllabusCoverageButton } from './knowledge.ts';
+import { knowledgeExtractionButton } from './knowledge.ts';
 import type { AppSnapshot } from '../core/dto.ts';
 import { mountKnowledgeProgress, progressBar, syllabusProgressSource } from './progress.ts';
-import { mountSyllabusCoverage } from './syllabus-coverage.ts';
 import { el, fmtDate, fmtDateTime, fmtPct, fmtScorePct, type UiHelpers } from './dom.ts';
 
 export function renderOverview(container: HTMLElement, snap: AppSnapshot, ui: UiHelpers, signal: AbortSignal): void {
@@ -119,14 +118,12 @@ export function renderOverview(container: HTMLElement, snap: AppSnapshot, ui: Ui
   progressBar(coverageGrid, 'Assessment coverage — all subjects', coveredTopics, totalTopics, `${coveredTopics}/${totalTopics} topics assessed with marked questions`);
   coveragePanel.append(coverageGrid);
   container.append(coveragePanel);
-  mountSyllabusCoverage(container, ui, signal);
 
   // Subjects, Target Grades, Coverage & Upcoming Dates
   const subPanel = el('section', 'eh-panel');
   const subHead = el('div', 'eh-spread eh-panel-head');
   subHead.append(el('h3', 'eh-h3', 'Subjects, Target Grades & Coverage'));
   const subHeadBtns = el('div', 'eh-row');
-  syllabusCoverageButton(subHeadBtns, ui, signal);
   knowledgeExtractionButton(subHeadBtns, ui, signal);
   ui.button(subHeadBtns, 'Generate with Chatbot', () => ui.navigate({ tab: 'chatbot' }), signal, { variant: 'outline' });
   ui.button(subHeadBtns, 'Manage Subjects', () => ui.navigate({ tab: 'subjects' }), signal, { variant: 'ghost' });
