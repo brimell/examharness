@@ -289,7 +289,6 @@ export function renderSubjects(container: HTMLElement, snap: AppSnapshot, ui: Ui
   progressBar(progress, 'Assessment coverage', an?.coverage.covered ?? 0, subject.topics.length, `${an?.coverage.covered ?? 0}/${subject.topics.length} topics assessed`);
   headerPanel.append(progress);
   container.append(headerPanel);
-  mountSyllabusCoverage(container, ui, signal, subject);
 
   // Stack full content sections so each has room on small screens.
   const grid = el('div', 'eh-two-col');
@@ -549,4 +548,5 @@ export function renderSubjects(container: HTMLElement, snap: AppSnapshot, ui: Ui
 
   grid.append(rightStack);
   container.append(grid);
+  mountSyllabusCoverage(container, ui, signal, subject);
 }

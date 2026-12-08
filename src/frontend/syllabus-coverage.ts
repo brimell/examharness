@@ -80,12 +80,14 @@ export async function startSyllabusCoverage(ui: UiHelpers, signal: AbortSignal, 
 
 /** Keep saved reports and running-check status on the page; navigation only ends observation. */
 export function mountSyllabusCoverage(parent: HTMLElement, ui: UiHelpers, signal: AbortSignal, subject?: Subject): void {
-  const section = el('section', 'eh-panel eh-stack-sm');
-  section.append(el('h3', 'eh-h3', 'Syllabus gaps'));
+  const section = el('details', 'eh-panel eh-details');
+  section.append(el('summary', undefined, 'Syllabus gaps'));
   const status = el('p', 'eh-muted', 'Loading syllabus coverage…');
   status.setAttribute('role', 'status');
   const body = el('div', 'eh-stack-sm');
-  section.append(status, body);
+  const content = el('div', 'eh-stack-sm eh-mt-sm');
+  content.append(status, body);
+  section.append(content);
   parent.append(section);
   let version = 0;
   let reportScope: AbortController | null = null;
