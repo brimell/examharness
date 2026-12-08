@@ -182,54 +182,6 @@ export function renderOverview(container: HTMLElement, snap: AppSnapshot, ui: Ui
   subTable.append(subThead, subTbody);
   subPanel.append(subTable);
 
-  const recPanel = el('section', 'eh-panel');
-  recPanel.append(el('h3', 'eh-h3', 'Recommended Next Assessment'));
-  const primarySubject = upcoming[0]?.subject ?? snap.subjects[0]!;
-  const primaryAn = snap.analytics[primarySubject.id];
-  const primaryExams = snap.exams.filter(e => e.subjectId === primarySubject.id && !e.archived);
-  const topPriority = primaryAn?.priorities[0];
-
-  if (!primaryExams.length) {
-    recPanel.append(
-      el('p', undefined, `${primarySubject.name} has no examination papers yet. Generate a syllabus-grounded mock paper via the Chatbot or Exam Library, or import a past paper to establish baseline evidence.`),
-    );
-    const row = el('div', 'eh-row');
-    ui.button(row, 'Generate via Chatbot', () => ui.navigate({ tab: 'chatbot', subjectId: primarySubject.id }), signal, { variant: 'default' });
-    ui.button(row, 'Open Exam Library', () => ui.navigate({ tab: 'library', subjectId: primarySubject.id }), signal);
-    recPanel.append(row);
-  } else if (!primaryAn?.attempts.some(a => a.complete)) {
-    const firstExam = primaryExams[0]!;
-    recPanel.append(
-      el('p', undefined, `Sit an initial baseline examination in ${primarySubject.name}: "${firstExam.latestVersion.title}".`),
-    );
-    const row = el('div', 'eh-row');
-    ui.button(row, 'Sit Mock Examination', async () => {
-      const res = await ui.mutate<{ state: AppSnapshot; attemptId: string }>('start-attempt', { examId: firstExam.id, mode: 'exam' }, signal);
-      if (res) ui.navigate({ tab: 'practice', subjectId: primarySubject.id, attemptId: res.attemptId });
-    }, signal, { variant: 'default' });
-    ui.button(row, 'Start in Practice Mode', async () => {
-      const res = await ui.mutate<{ state: AppSnapshot; attemptId: string }>('start-attempt', { examId: firstExam.id, mode: 'practice' }, signal);
-      if (res) ui.navigate({ tab: 'practice', subjectId: primarySubject.id, attemptId: res.attemptId });
-    }, signal);
-    recPanel.append(row);
-  } else {
-    recPanel.append(
-      el('p', undefined, topPriority
-        ? `Focus on "${topPriority.name}" in ${primarySubject.name} (${topPriority.reasons.join(' · ')}).`
-        : `Continue reassessment in ${primarySubject.name} to narrow mastery confidence intervals.`),
-    );
-    const row = el('div', 'eh-row');
-    ui.button(row, 'Start Targeted Revision', async () => {
-      const created = await ui.mutate<{ state: AppSnapshot; examId: string }>('create-targeted-exam', { subjectId: primarySubject.id, questionCount: 8 }, signal);
-      if (created) {
-        const started = await ui.mutate<{ state: AppSnapshot; attemptId: string }>('start-attempt', { examId: created.examId, mode: 'targeted' }, signal);
-        if (started) ui.navigate({ tab: 'practice', subjectId: primarySubject.id, attemptId: started.attemptId });
-      }
-    }, signal, { variant: 'default' });
-    ui.button(row, 'View Analytics', () => ui.navigate({ tab: 'analytics', subjectId: primarySubject.id }), signal);
-    recPanel.append(row);
-  }
-
   // Weakest topics & priorities across subjects
   const weakPanel = el('section', 'eh-panel');
   weakPanel.append(el('h3', 'eh-h3', 'Highest-Priority Revision Topics'));
@@ -250,8 +202,8 @@ export function renderOverview(container: HTMLElement, snap: AppSnapshot, ui: Ui
     }
     weakPanel.append(list);
   }
-  // Keep recommendations above the subjects table, with full width for each panel.
-  container.append(recPanel, weakPanel, subPanel);
+  // Keep revision priorities above the subjects table, with full width for each panel.
+  container.append(weakPanel, subPanel);
 
   // Recent Examination Attempts table
   const attPanel = el('section', 'eh-panel');
