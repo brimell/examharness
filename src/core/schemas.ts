@@ -1,7 +1,8 @@
 import { randomId } from './ids.ts';
+import { validateBoundaries } from './exam.ts';
 import { COGNITIVE_LEVELS, DIFFICULTIES, QUESTION_TYPES } from './types.ts';
 import type {
-  CognitiveLevel, CriterionMark, Difficulty, ExamConditions, ExamSection, ExamVersion, Id, MarkingResult,
+  CognitiveLevel, CriterionMark, Difficulty, ExamConditions, ExamSection, ExamVersion, GradeBoundary, Id, MarkingResult,
   MarkingRubric, Question, QuestionType, RubricOrigin, Subject,
 } from './types.ts';
 
@@ -24,6 +25,7 @@ const questionProperties = {
   difficulty: { type: 'string', enum: DIFFICULTIES },
   options: strArray(12),
   correctOptions: { type: 'array', maxItems: 12, items: { type: 'integer', minimum: 0, maximum: 11 } },
+  partialCredit: { type: 'boolean' },
   numericAnswer: { type: 'number' },
   tolerance: { type: 'number', minimum: 0 },
   unit: str(50),
@@ -45,7 +47,7 @@ const leafQuestionSchema = {
   properties: questionProperties,
 };
 
-const questionSchema = {
+export const questionSchema = {
   type: 'object', additionalProperties: false,
   required: ['number', 'type', 'prompt', 'marks'],
   properties: {
@@ -53,7 +55,15 @@ const questionSchema = {
     type: { type: 'string', enum: QUESTION_TYPES },
     parts: { type: 'array', maxItems: 20, items: leafQuestionSchema },
   },
-};
+} as const;
+
+export const examSectionsSchema = {
+  type: 'array', minItems: 1, maxItems: 20,
+  items: {
+    type: 'object', additionalProperties: false, required: ['title', 'questions'],
+    properties: { title: str(300), instructions: str(4000), questions: { type: 'array', maxItems: 200, items: questionSchema } },
+  },
+} as const;
 
 export const examResultSchema = {
   type: 'object', additionalProperties: false,
@@ -63,13 +73,79 @@ export const examResultSchema = {
     instructions: str(8000),
     durationMinutes: { type: 'number', minimum: 0, maximum: 1440 },
     warnings: strArray(),
-    sections: {
-      type: 'array', minItems: 1, maxItems: 20,
+    sections: examSectionsSchema,
+  },
+} as const;
+
+export const chatSubjectSpecSchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['name'],
+  properties: {
+    action: { type: 'string', enum: ['create', 'update'] },
+    existingSubjectId: str(100),
+    name: str(200),
+    description: str(2000),
+    examDate: str(20),
+    targetGrade: str(60),
+    assessmentStructure: str(2000),
+    conceptIds: strArray(60),
+    topics: {
+      type: 'array',
+      maxItems: 40,
       items: {
-        type: 'object', additionalProperties: false, required: ['title', 'questions'],
-        properties: { title: str(300), instructions: str(4000), questions: { type: 'array', maxItems: 200, items: questionSchema } },
+        type: 'object',
+        additionalProperties: false,
+        required: ['name'],
+        properties: {
+          name: str(200),
+          description: str(1000),
+          weight: { type: 'number', minimum: 0, maximum: 1000 },
+          learningObjectives: strArray(20),
+          conceptIds: strArray(30),
+        },
       },
     },
+    gradeBoundaries: {
+      type: 'array',
+      maxItems: 15,
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['grade', 'minPercent'],
+        properties: {
+          grade: str(40),
+          minPercent: { type: 'number', minimum: 0, maximum: 100 },
+        },
+      },
+    },
+  },
+} as const;
+
+export const chatExamSpecSchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['title', 'sections'],
+  properties: {
+    subjectId: str(100),
+    subjectName: str(200),
+    title: str(300),
+    instructions: str(8000),
+    durationMinutes: { type: 'number', minimum: 0, maximum: 1440 },
+    permittedResources: str(500),
+    warnings: strArray(),
+    sections: examSectionsSchema,
+  },
+} as const;
+
+export const chatBuilderResultSchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['reply', 'subjects', 'exams'],
+  properties: {
+    reply: str(12000),
+    subjects: { type: 'array', maxItems: 10, items: chatSubjectSpecSchema },
+    exams: { type: 'array', maxItems: 10, items: chatExamSpecSchema },
   },
 } as const;
 
@@ -94,7 +170,7 @@ export const markingResultSchema = {
  * ---------------------------------------------------------------------------------------------- */
 
 export class ValidationError extends Error {}
-const fail = (message: string): never => { throw new ValidationError(message); };
+function fail(message: string): never { throw new ValidationError(message); }
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const asString = (v: unknown, fallback = ''): string => typeof v === 'string' ? v : fallback;
 const asStrings = (v: unknown): string[] => Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
@@ -102,10 +178,49 @@ const asNumber = (v: unknown): number | null => typeof v === 'number' && Number.
 
 export interface RawQuestion {
   number?: string; type?: string; prompt?: string; marks?: number; topic?: string; conceptIds?: string[];
-  cognitiveLevel?: string; difficulty?: string; options?: string[]; correctOptions?: number[]; numericAnswer?: number;
+  cognitiveLevel?: string; difficulty?: string; options?: string[]; correctOptions?: number[];
+  correctOptionIndex?: number; partialCredit?: boolean; numericAnswer?: number;
   tolerance?: number; unit?: string; acceptedAnswers?: string[]; blanks?: string[][]; language?: string;
   starterCode?: string; exemplar?: string; criteria?: { description: string; marks: number }[]; explanation?: string;
   hint?: string; sourceLocator?: string; markSchemeFound?: boolean; parts?: RawQuestion[];
+}
+
+export interface RawChatSubjectTopic {
+  name?: string;
+  description?: string;
+  weight?: number;
+  learningObjectives?: string[];
+  conceptIds?: string[];
+}
+
+export interface RawChatSubjectSpec {
+  action?: 'create' | 'update' | string;
+  existingSubjectId?: string;
+  name?: string;
+  description?: string;
+  examDate?: string;
+  targetGrade?: string;
+  assessmentStructure?: string;
+  conceptIds?: string[];
+  topics?: RawChatSubjectTopic[];
+  gradeBoundaries?: { grade?: string; minPercent?: number }[];
+}
+
+export interface RawChatExamSpec {
+  subjectId?: string;
+  subjectName?: string;
+  title?: string;
+  instructions?: string;
+  durationMinutes?: number;
+  permittedResources?: string;
+  warnings?: string[];
+  sections?: { title?: string; instructions?: string; questions?: RawQuestion[] }[];
+}
+
+export interface RawChatBuilderResult {
+  reply?: string;
+  subjects?: RawChatSubjectSpec[];
+  exams?: RawChatExamSpec[];
 }
 
 export interface DraftContext {
@@ -123,7 +238,11 @@ export interface DraftResult { exam: ExamVersion; warnings: string[]; }
 
 function topicIdFor(subject: Subject, name: string | undefined): Id[] {
   if (!name) return [];
-  const n = name.trim().toLowerCase();
+  const trimmed = name.trim();
+  if (!trimmed) return [];
+  const byId = subject.topics.find(t => t.id === trimmed);
+  if (byId) return [byId.id];
+  const n = trimmed.toLowerCase();
   const exact = subject.topics.find(t => t.name.trim().toLowerCase() === n);
   if (exact) return [exact.id];
   const partial = subject.topics.find(t => n.includes(t.name.trim().toLowerCase()) || t.name.trim().toLowerCase().includes(n));
@@ -160,10 +279,14 @@ function convertQuestion(raw: RawQuestion, ctx: DraftContext, warnings: string[]
       if (type === 'true-false' && optionTexts.length === 0) optionTexts = ['True', 'False'];
       const options = optionTexts.map(text => ({ id: randomId(), text }));
       if (options.length < 2) fail(`${path}: a choice question needs at least two options.`);
-      const indices = [...new Set((raw.correctOptions ?? []).filter(i => Number.isInteger(i) && i >= 0 && i < options.length))];
+      const rawIndices = Array.isArray(raw.correctOptions)
+        ? raw.correctOptions
+        : (typeof raw.correctOptionIndex === 'number' ? [raw.correctOptionIndex] : []);
+      const indices = [...new Set(rawIndices.filter(i => Number.isInteger(i) && i >= 0 && i < options.length))];
       if (!indices.length) warnings.push(`${path}: no correct option ${extracted ? 'found in the mark scheme' : 'supplied'} — set the answer before saving.`);
       if (type !== 'multiple-choice' && indices.length > 1) fail(`${path}: a single-answer question has ${indices.length} correct options.`);
-      return { ...base, type, options, correctOptionIds: indices.map(i => (options[i] as { id: Id }).id), partialCredit: false };
+      const partialCredit = type === 'multiple-choice' ? (typeof raw.partialCredit === 'boolean' ? raw.partialCredit : false) : false;
+      return { ...base, type, options, correctOptionIds: indices.map(i => (options[i] as { id: Id }).id), partialCredit };
     }
     case 'numerical': {
       const answer = asNumber(raw.numericAnswer);
@@ -194,7 +317,7 @@ function convertQuestion(raw: RawQuestion, ctx: DraftContext, warnings: string[]
 /** Convert a schema-valid model result into an ExamVersion draft with fresh IDs and review warnings. */
 export function draftFromModel(result: unknown, ctx: DraftContext): DraftResult {
   if (!isObject(result) || !Array.isArray(result.sections)) fail('The model returned no examination structure.');
-  const r = result as { title?: string; instructions?: string; durationMinutes?: number; warnings?: string[]; sections: { title?: string; instructions?: string; questions?: RawQuestion[] }[] };
+  const r = result as { title?: string; instructions?: string; durationMinutes?: number; permittedResources?: string; warnings?: string[]; sections: { title?: string; instructions?: string; questions?: RawQuestion[] }[] };
   const warnings = asStrings(r.warnings).map(w => `Model note: ${w}`);
   const sections: ExamSection[] = r.sections.map((s, si) => ({
     id: randomId(), title: asString(s.title, `Section ${si + 1}`), instructions: asString(s.instructions),
@@ -209,10 +332,95 @@ export function draftFromModel(result: unknown, ctx: DraftContext): DraftResult 
     exam: {
       id: randomId(), examId: '', versionNumber: 1, createdAt: now,
       title: asString(r.title).trim() || 'Untitled examination', instructions: asString(r.instructions),
-      conditions: { ...structuredClone(ctx.defaultConditions), durationMinutes: duration && duration > 0 ? duration : ctx.defaultConditions.durationMinutes },
+      conditions: {
+        ...structuredClone(ctx.defaultConditions),
+        durationMinutes: duration !== null ? (duration > 0 ? duration : null) : ctx.defaultConditions.durationMinutes,
+        ...(typeof r.permittedResources === 'string' && r.permittedResources.trim()
+          ? { permittedResources: r.permittedResources.trim() }
+          : {}),
+      },
       sections,
     },
   };
+}
+
+/** Validate a chatbot subject/exam builder result inside the worker loop so missing fields can be self-corrected. */
+export function validateChatBuilderResult(raw: unknown): RawChatBuilderResult {
+  if (!isObject(raw)) fail('Chatbot result must be a JSON object.');
+  const reply = asString(raw.reply).trim();
+  const subjects = Array.isArray(raw.subjects) ? (raw.subjects as RawChatSubjectSpec[]) : fail('subjects must be an array.');
+  const exams = Array.isArray(raw.exams) ? (raw.exams as RawChatExamSpec[]) : fail('exams must be an array.');
+  if (!reply && !subjects.length && !exams.length) {
+    fail('Provide a non-empty reply or at least one generated subject or examination.');
+  }
+
+  for (let i = 0; i < subjects.length; i++) {
+    const sub = subjects[i];
+    if (!isObject(sub) || !asString(sub.name).trim()) {
+      fail(`Subject ${i + 1}: name is required.`);
+    }
+    const dateStr = asString(sub.examDate).trim();
+    if (dateStr && !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+      fail(`Subject "${sub.name}": examDate must use YYYY-MM-DD format or be omitted.`);
+    }
+    if (Array.isArray(sub.topics)) {
+      for (let ti = 0; ti < sub.topics.length; ti++) {
+        const t = sub.topics[ti];
+        if (!isObject(t) || !asString(t.name).trim()) {
+          fail(`Subject "${sub.name}" topic ${ti + 1}: topic name is required.`);
+        }
+      }
+    }
+    if (Array.isArray(sub.gradeBoundaries) && sub.gradeBoundaries.length > 0) {
+      const parsed: GradeBoundary[] = sub.gradeBoundaries.map((b, bi) => {
+        if (!isObject(b) || !asString(b.grade).trim()) fail(`Subject "${sub.name}" boundary ${bi + 1}: grade is required.`);
+        const minPercent = asNumber(b.minPercent);
+        if (minPercent === null) fail(`Subject "${sub.name}" boundary ${bi + 1}: minPercent must be numeric.`);
+        return { grade: asString(b.grade).trim(), minPercent };
+      });
+      const gbErr = validateBoundaries(parsed);
+      if (gbErr) fail(`Subject "${sub.name}": ${gbErr}`);
+    }
+  }
+
+  const dummyConditions: ExamConditions = {
+    durationMinutes: 60,
+    negativeMarking: { enabled: false, penaltyFraction: 0.25, allowNegativeTotal: false },
+    permittedResources: '',
+  };
+  for (let i = 0; i < exams.length; i++) {
+    const ex = exams[i];
+    if (!isObject(ex) || !asString(ex.title).trim()) {
+      fail(`Examination ${i + 1}: title is required.`);
+    }
+    const placeholderSubject: Subject = {
+      id: 'preview',
+      name: asString(ex.subjectName, 'Subject'),
+      description: '',
+      examDate: null,
+      targetGrade: '',
+      topics: [],
+      assessmentStructure: '',
+      gradeBoundaries: [],
+      conceptIds: [],
+      documentIds: [],
+      createdAt: 0,
+      updatedAt: 0,
+    };
+    const draft = draftFromModel(ex, {
+      subject: placeholderSubject,
+      origin: 'generated',
+      sourceDocumentId: null,
+      knownConceptIds: new Set(),
+      defaultConditions: dummyConditions,
+    });
+    const errors = validateExamVersion(draft.exam, { forStart: true });
+    if (errors.length) {
+      fail(`Examination "${ex.title}": ${errors.join(' ')}`);
+    }
+  }
+
+  return { reply, subjects, exams };
 }
 
 /** Structural validation of an exam the user is about to save or start. Returns blocking errors. */
