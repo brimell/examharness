@@ -1,3 +1,4 @@
+import { importGraphConnections } from './graph-connection-import.ts';
 import { randomUUID } from 'node:crypto';
 import type { BackendContext } from './host.ts';
 import type { ExamHarnessService } from './service.ts';
@@ -40,7 +41,10 @@ export function registerGraphConnections(ctx: BackendContext, service: ExamHarne
     const latest = service.safeGraph();
     const connections = filterConnections({ connections: proposed }, latest);
     const names = new Map(latest.propositions.map(node => [node.id, node.name]));
+    if (!ctx.learning.directory) throw new Error('LearnHarness did not supply its learning-data directory.');
+    const imported = importGraphConnections(ctx.learning.directory, connections);
     return {
+      ...imported,
       markdown: connectionNotes(connections, latest),
       reviewedConcepts: graph.propositions.length,
       reviewBatches: 1,

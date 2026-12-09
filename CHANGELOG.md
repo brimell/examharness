@@ -2,6 +2,10 @@
 
 All notable changes to **ExamHarness** are documented in this file.
 
+## [0.1.23] - 2026-12-09
+
+- Save validated graph connection results directly to native format-v1 assertions, verify additions, and avoid a second model extraction that could discard every chain.
+
 ## [0.1.22] - 2026-12-09
 
 - Use a fresh source for each connection import and report when no chains are added.

@@ -4,6 +4,9 @@ import type { ConnectionProposal } from '../core/graph-connections.ts';
 
 interface Review {
   reviewedConcepts: number;
+  addedChains: number;
+  alreadyPresent: number;
+  rejected: number;
   markdown: string;
   connections: (ConnectionProposal & { premiseNames: string[]; conclusionName: string })[];
 }
@@ -40,22 +43,7 @@ export function mountGraphConnections(parent: HTMLElement, ui: UiHelpers, signal
     try {
       const result = await ui.ctx.call<Review>('review-graph-connections');
       current.report = result;
-      if (!result.markdown.trim()) {
-        current.message = `Reviewed ${result.reviewedConcepts} concepts. No new justified implications found. Learning prerequisites, if any, are listed below.`;
-        return;
-      }
-      current.message = 'Importing proposed reasoning chains; the host auditor checks matches to existing concepts…';
-      update();
-      const form = new FormData();
-      form.append('files', new File([`# Connections across subjects\n\n${result.markdown}`], `Connections across subjects ${crypto.randomUUID()}.md`, { type: 'text/markdown' }));
-      const response = await fetch('/api/graph/import', { method: 'POST', body: form, signal: ui.ctx.signal });
-      if (!response.ok) throw new Error(`Connection import failed (${response.status}). The review is retained below.`);
-      const body: unknown = await response.json();
-      const data = body as { results?: { ok: boolean; error?: string; stats?: { chains?: number; nodes?: number } }[] };
-      if (!data?.results || data.results.length !== 1 || data.results[0]?.ok !== true) throw new Error(data?.results?.[0]?.error ?? 'Connection import did not complete.');
-      const stats = data.results[0].stats;
-      if (stats?.chains === 0) throw new Error('The graph importer added no reasoning chains. The proposals remain listed below; they may already exist or the importer may have declined them.');
-      current.message = `Reviewed ${result.reviewedConcepts} concepts. Graph import completed.${typeof stats?.chains === 'number' ? ` Host reported ${stats.chains} new reasoning chains.` : ''} Proposed links and their justifications are listed below; the host may reject or reuse proposals.`;
+      current.message = `Reviewed ${result.reviewedConcepts} concepts. Verified ${result.addedChains} new reasoning chains in the graph; ${result.alreadyPresent} already present.${result.rejected ? ` ${result.rejected} proposals were rejected during validation.` : ''} Learning prerequisites are listed below.`;
     } catch (error) {
       current.message = `Connection review/import failed: ${errMsg(error)}`;
     } finally {
@@ -72,7 +60,7 @@ export function mountGraphConnections(parent: HTMLElement, ui: UiHelpers, signal
     const implications = current.report.connections.filter(item => item.kind === 'implication');
     const prerequisites = current.report.connections.filter(item => item.kind === 'prerequisite');
     report.append(el('summary', undefined, `Connection review: ${implications.length} proposed implications · ${prerequisites.length} learning prerequisites`));
-    report.append(el('p', 'eh-muted', 'Learning prerequisites are advisory and are not added as graph implications. Proposed implications are checked by the host importer; this list does not certify that every proposal was merged.'));
+    report.append(el('p', 'eh-muted', 'Learning prerequisites are advisory and are not added as graph implications. Reasoning chains are validated against the current graph and saved using their existing concept IDs. The status above reports verified additions.'));
     for (const connection of current.report.connections) {
       const row = el('div', 'eh-subcard');
       row.append(el('strong', undefined, `${connection.kind === 'implication' ? 'Proposed implication' : 'Learning prerequisite'}: ${connection.premiseNames.join(' + ')} → ${connection.conclusionName}`));
