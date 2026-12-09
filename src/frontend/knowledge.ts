@@ -24,8 +24,9 @@ export function knowledgeExtractionButton(
       ? `Only update the existing subject with ID ${subject.id} (${subject.name}).`
       : 'Check ALL existing subjects.';
     const result = await ui.mutate<{ state: AppSnapshot; messageId: string }>('send-chat-message', {
-      text: `Extract current knowledge: automatically match and link relevant existing knowledge-graph propositions to the Associated Knowledge-Graph Concepts for subjects and their syllabus topics. ${scope} Preserve existing links and syllabus details. Use only supplied proposition IDs and do not force unrelated matches. Do not create subjects or examinations. Summarise the links added and any subjects with no suitable matches.`,
+      text: `Extract current knowledge: examine every supplied knowledge-graph proposition and link all relevant existing propositions to the Associated Knowledge-Graph Concepts for subjects and their syllabus topics. ${scope} Preserve existing links and syllabus details. Use only supplied proposition IDs and do not force unrelated matches. Do not create subjects or examinations. Summarise the links added and any subjects with no suitable matches.`,
       includeSubjectDocuments: true,
+      includeAllGraphConcepts: true,
     }, signal);
     if (result) ui.setFlash('Knowledge extraction started. Results will appear as they are available.');
   }, signal);

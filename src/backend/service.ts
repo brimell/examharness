@@ -1771,8 +1771,7 @@ export function createExamHarnessService(ctx: BackendContext, store: Store, cloc
     const resolved = await resolveModel();
     const sNow = store.get();
     const graph = safeGraph();
-    const concepts = graph.propositions
-      .slice(0, 80)
+    const concepts = (input.includeAllGraphConcepts === true ? graph.propositions : graph.propositions.slice(0, 80))
       .map(p => ({ id: p.id, name: p.name, statement: p.statement }));
 
     // Gather bounded grounding documents (attached documents first, then documents across all subjects)

@@ -2,6 +2,10 @@
 
 All notable changes to **ExamHarness** are documented in this file.
 
+## [0.1.19] - 2026-12-09
+
+- Include the full knowledge graph when extracting current knowledge.
+
 ## [0.1.18] - 2026-12-09
 
 ### Fixed
