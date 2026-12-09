@@ -35,9 +35,9 @@ it('preserves joint premises, deduplicates their order, and separates learning p
   assert.equal(connectionNotes([{ ...implication(['c'], 'd'), kind: 'prerequisite' }], graph), '');
 });
 
-it('groups the whole graph in an overview and shares concurrent review requests', async () => {
+it('reviews the whole graph in one request and shares concurrent review requests', async () => {
   const large: GraphSnapshotLite = {
-    propositions: Array.from({ length: 81 }, (_, index) => ({ id: `n${index}`, name: `Node ${index}`, statement: `Statement ${index}`, aliases: [] })), logicalEdges: [],
+    propositions: Array.from({ length: 201 }, (_, index) => ({ id: `n${index}`, name: `Node ${index}`, statement: `Statement ${index}`, aliases: [] })), logicalEdges: [],
   };
   const handlers = new Map<string, (input?: unknown) => unknown>();
   const requests: WorkerStartOptions[] = [];
@@ -49,7 +49,7 @@ it('groups the whole graph in an overview and shares concurrent review requests'
       register(definition: { instructions: string }) { assert.ok(definition.instructions.includes('calling submit_result')); return () => {}; },
       start(_id: string, options: WorkerStartOptions) { requests.push(options); return { id: `task${requests.length}` }; },
       async wait() {},
-      get(id: string) { return { status: 'succeeded', result: id === 'task1' ? { batches: [{ ids: large.propositions.map(node => node.id) }] } : { connections: [implication(['n0'], 'n80')] } }; },
+      get(_id: string) { return { status: 'succeeded', result: { connections: [implication(['n0'], 'n200')] } }; },
     },
   };
   registerGraphConnections(ctx as unknown as BackendContext, {
@@ -60,13 +60,13 @@ it('groups the whole graph in an overview and shares concurrent review requests'
   const second = handlers.get('review-graph-connections')!();
   assert.equal(first, second);
   const result = await first as { reviewedConcepts: number; connections: ConnectionProposal[]; markdown: string };
-  assert.equal(requests.length, 2);
-  assert.deepEqual(requests.map(request => request.input), [{ stage: 'overview', concepts: 81 }, { stage: 'review', block: 1, total: 1 }]);
-  assert.equal(result.reviewedConcepts, 81);
+  assert.equal(requests.length, 1);
+  assert.deepEqual(requests.map(request => request.input), [{ stage: 'review', concepts: 201 }]);
+  assert.equal(result.reviewedConcepts, 201);
   assert.equal(result.connections.length, 1);
-  assert.ok(result.markdown.includes('Statement 80'));
-  assert.ok(requests[1]!.prompt.includes('"id":"n0"'));
-  assert.ok(requests[1]!.prompt.includes('"id":"n80"'));
+  assert.ok(result.markdown.includes('Statement 200'));
+  assert.ok(requests[0]!.prompt.includes('"id":"n0"'));
+  assert.ok(requests[0]!.prompt.includes('"id":"n200"'));
 });
 
 it('does not propose an existing multi-premise chain again', () => {

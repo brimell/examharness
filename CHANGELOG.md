@@ -2,6 +2,10 @@
 
 All notable changes to **ExamHarness** are documented in this file.
 
+## [0.1.21] - 2026-12-09
+
+- Review graph connections in a single whole-graph request.
+
 ## [0.1.19] - 2026-12-09
 
 - Include the full knowledge graph when extracting current knowledge.
