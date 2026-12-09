@@ -2,6 +2,12 @@
 
 All notable changes to **ExamHarness** are documented in this file.
 
+## [0.1.18] - 2026-12-09
+
+### Fixed
+
+- Keep the current page open when starting knowledge extraction.
+
 ## [0.1.0] - 2026-12-08
 
 ### Added

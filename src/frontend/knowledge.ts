@@ -15,7 +15,7 @@ export function syllabusCoverageButton(
   });
 }
 
-/** Start concept matching in the chatbot so progress and results remain visible. */
+/** Start concept matching without leaving the current page. */
 export function knowledgeExtractionButton(
   parent: HTMLElement, ui: UiHelpers, signal: AbortSignal, subject?: Subject,
 ): void {
@@ -27,6 +27,6 @@ export function knowledgeExtractionButton(
       text: `Extract current knowledge: automatically match and link relevant existing knowledge-graph propositions to the Associated Knowledge-Graph Concepts for subjects and their syllabus topics. ${scope} Preserve existing links and syllabus details. Use only supplied proposition IDs and do not force unrelated matches. Do not create subjects or examinations. Summarise the links added and any subjects with no suitable matches.`,
       includeSubjectDocuments: true,
     }, signal);
-    if (result) ui.navigate({ tab: 'chatbot', subjectId: null });
+    if (result) ui.setFlash('Knowledge extraction started. Results will appear as they are available.');
   }, signal);
 }
