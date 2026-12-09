@@ -62,6 +62,23 @@ function renderReport(body: HTMLElement, report: SyllabusCoverageReport, ui: UiH
         try { await openSyllabusTeachingPage(item, signal, id => ui.ctx.app.openSession(id)); }
         catch (err) { if (!signal.aborted) { error.textContent = errMsg(err); error.hidden = false; } }
       }, signal, { variant: 'default', title: `Open a new teaching page to learn ${item.objective ?? item.topicName}.` });
+      ui.button(actions, 'I know this', async () => {
+        error.textContent = '';
+        error.hidden = true;
+        try {
+          const form = new FormData();
+          const text = `# ${item.subjectName}: ${item.topicName}\n\n${item.objective ?? item.description ?? item.topicName}`;
+          form.append('files', new File([text], 'known-syllabus-concept.md', { type: 'text/markdown' }));
+          const response = await fetch('/api/graph/import', { method: 'POST', body: form, signal });
+          if (!response.ok) throw new Error('Could not add this concept to the knowledge graph. Please try again.');
+          const result: unknown = await response.json();
+          if (!result || typeof result !== 'object' || !('results' in result) || !Array.isArray(result.results) || result.results.length !== 1 || result.results[0]?.ok !== true) throw new Error('Could not add this concept to the knowledge graph. Please try again.');
+          await ui.ctx.call('start-syllabus-coverage', { subjectId: item.subjectId });
+          coverageEvents.dispatchEvent(new Event('updated'));
+          refreshSyllabusProgress();
+          if (!signal.aborted) ui.setFlash('Concept added to the knowledge graph. Syllabus coverage is being refreshed.');
+        } catch (err) { if (!signal.aborted) { error.textContent = errMsg(err); error.hidden = false; } }
+      }, signal, { title: `Add ${item.objective ?? item.topicName} to your knowledge graph.` });
       row.append(actions, error);
       section.append(row);
     }

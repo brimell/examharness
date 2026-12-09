@@ -372,13 +372,14 @@ it('renders saved syllabus gaps as individual teaching actions and retains the r
     assert.match(body.textContent, /Coverage unknown/);
     assert.match(body.textContent, /Learn the remaining mechanism/);
     const actions = body.querySelectorAll('button');
-    assert.equal(actions.length, 2);
-    assert.ok(actions.every(button => button.title.includes('Open a new teaching page')));
+    assert.equal(actions.length, 4);
+    assert.equal(actions.filter(button => button.title.includes('Open a new teaching page')).length, 2);
+    assert.equal(actions.filter(button => button.textContent === 'I know this').length, 2);
     globalThis.fetch = async () => new Response('Failure', { status: 500 });
     actions[0]!.click();
     await new Promise(resolve => setTimeout(resolve, 0));
     assert.match(body.textContent, /Could not create a teaching page/);
-    assert.equal(body.querySelectorAll('button').length, 2);
+    assert.equal(body.querySelectorAll('button').length, 4);
   } finally {
     abort.abort();
     globalThis.fetch = originalFetch;
