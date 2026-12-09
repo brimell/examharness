@@ -66,6 +66,6 @@ export function connectionNotes(connections: ConnectionProposal[], graph: GraphS
   const nodes = new Map(graph.propositions.map(node => [node.id, node]));
   return connections.filter(item => item.kind === 'implication').map((item, index) => {
     const premises = item.premises.map(id => nodes.get(id)!.statement);
-    return `## Reasoning chain ${index + 1}\n\nPremises (jointly required):\n${premises.map(text => `- ${text}`).join('\n')}\n\nTherefore: ${nodes.get(item.conclusion)!.statement}\n\nJustification: ${item.reason}`;
+    return `## Derivation ${index + 1}\n\n${premises.join(' ')} ${item.reason} Therefore, ${nodes.get(item.conclusion)!.statement}`;
   }).join('\n\n');
 }

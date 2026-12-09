@@ -2,6 +2,10 @@
 
 All notable changes to **ExamHarness** are documented in this file.
 
+## [0.1.22] - 2026-12-09
+
+- Use a fresh source for each connection import and report when no chains are added.
+
 ## [0.1.21] - 2026-12-09
 
 - Review graph connections in a single whole-graph request.

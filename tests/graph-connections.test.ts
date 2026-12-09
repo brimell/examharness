@@ -29,8 +29,8 @@ it('preserves joint premises, deduplicates their order, and separates learning p
   ] }, graph);
   assert.equal(accepted.length, 2);
   const notes = connectionNotes(accepted, graph);
-  assert.ok(notes.includes('Premises (jointly required):\n- Fact a.\n- Fact b.'));
-  assert.ok(notes.includes('Therefore: Fact c.'));
+  assert.ok(notes.includes('Fact a. Fact b.')); 
+  assert.ok(notes.includes('Therefore, Fact c.'));
   assert.ok(!notes.includes('Fact d.'));
   assert.equal(connectionNotes([{ ...implication(['c'], 'd'), kind: 'prerequisite' }], graph), '');
 });

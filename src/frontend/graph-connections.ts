@@ -35,7 +35,7 @@ export function mountGraphConnections(parent: HTMLElement, ui: UiHelpers, signal
     if (current.running) return;
     current.running = true;
     current.report = null;
-    current.message = 'Reviewing concepts across all subjects and existing graph sources. This can take several model requests.';
+    current.message = 'Reviewing concepts across all subjects and existing graph sources. This can take a little while.';
     update();
     try {
       const result = await ui.ctx.call<Review>('review-graph-connections');
@@ -47,13 +47,14 @@ export function mountGraphConnections(parent: HTMLElement, ui: UiHelpers, signal
       current.message = 'Importing proposed reasoning chains; the host auditor checks matches to existing concepts…';
       update();
       const form = new FormData();
-      form.append('files', new File([`# Connections across subjects\n\n${result.markdown}`], 'Connections across subjects.md', { type: 'text/markdown' }));
+      form.append('files', new File([`# Connections across subjects\n\n${result.markdown}`], `Connections across subjects ${crypto.randomUUID()}.md`, { type: 'text/markdown' }));
       const response = await fetch('/api/graph/import', { method: 'POST', body: form, signal: ui.ctx.signal });
       if (!response.ok) throw new Error(`Connection import failed (${response.status}). The review is retained below.`);
       const body: unknown = await response.json();
       const data = body as { results?: { ok: boolean; error?: string; stats?: { chains?: number; nodes?: number } }[] };
       if (!data?.results || data.results.length !== 1 || data.results[0]?.ok !== true) throw new Error(data?.results?.[0]?.error ?? 'Connection import did not complete.');
       const stats = data.results[0].stats;
+      if (stats?.chains === 0) throw new Error('The graph importer added no reasoning chains. The proposals remain listed below; they may already exist or the importer may have declined them.');
       current.message = `Reviewed ${result.reviewedConcepts} concepts. Graph import completed.${typeof stats?.chains === 'number' ? ` Host reported ${stats.chains} new reasoning chains.` : ''} Proposed links and their justifications are listed below; the host may reject or reuse proposals.`;
     } catch (error) {
       current.message = `Connection review/import failed: ${errMsg(error)}`;
